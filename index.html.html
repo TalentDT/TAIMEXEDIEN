@@ -1,0 +1,2903 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EV Care Pro - Quản Lý Cửa Hàng Sửa Chữa Xe Điện</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js for Dashboard Charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Print Styling - Chỉ hiển thị vùng in khi bấm lệnh In */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-area, #print-area * {
+                visibility: visible;
+            }
+            #print-area {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white;
+                padding: 0;
+                margin: 0;
+                box-shadow: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-emerald-500 selection:text-white">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Confirm Modal (Thay thế confirm() của trình duyệt) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[9990] hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl transform transition-all">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3 class="text-lg font-bold text-slate-900" id="confirm-title">Xác nhận thao tác</h3>
+            </div>
+            <p class="text-slate-600 text-sm mb-6 leading-relaxed" id="confirm-message">Bạn có chắc chắn muốn thực hiện thao tác này?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Hủy bỏ</button>
+                <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition">Xác nhận</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Layout Wrapper -->
+    <div class="flex h-screen overflow-hidden">
+        
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden"></div>
+
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-slate-900 text-slate-300 flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0 shadow-xl shrink-0">
+            <!-- Brand Header -->
+            <div class="h-16 flex items-center justify-between px-6 bg-slate-950 border-b border-slate-800">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-white font-bold shadow-lg shadow-emerald-500/20 shrink-0">
+                        <i class="fa-solid fa-bolt"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="font-bold text-white text-base tracking-tight leading-none truncate" id="sidebar-shop-name">EV Care Pro</h1>
+                        <span class="text-[11px] text-emerald-400 font-medium">Quản lý Sửa Xe Điện</span>
+                    </div>
+                </div>
+                <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <!-- Nav Links -->
+            <nav class="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
+                <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all bg-emerald-600 text-white shadow-md shadow-emerald-600/20">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-chart-pie w-5 text-center"></i>
+                        <span>Tổng quan (Dashboard)</span>
+                    </div>
+                </button>
+
+                <button onclick="switchTab('repairs')" data-tab="repairs" class="nav-btn w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-800 hover:text-white">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-screwdriver-wrench w-5 text-center"></i>
+                        <span>Phiếu Sửa Chữa</span>
+                    </div>
+                    <span id="badge-active-repairs" class="px-2 py-0.5 text-xs rounded-full bg-amber-500/20 text-amber-400 font-semibold">0</span>
+                </button>
+
+                <button onclick="switchTab('inventory')" data-tab="inventory" class="nav-btn w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-800 hover:text-white">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-boxes-stacked w-5 text-center"></i>
+                        <span>Kho Phụ Tùng</span>
+                    </div>
+                    <span id="badge-low-stock" class="hidden px-2 py-0.5 text-xs rounded-full bg-rose-500/20 text-rose-400 font-semibold">0</span>
+                </button>
+
+                <button onclick="switchTab('finance')" data-tab="finance" class="nav-btn w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-800 hover:text-white">
+                    <div class="flex items-center gap-3">
+                        <i class="fa-solid fa-wallet w-5 text-center"></i>
+                        <span>Sổ Quỹ Thu - Chi</span>
+                    </div>
+                </button>
+
+                <div class="pt-4 mt-4 border-t border-slate-800">
+                    <button onclick="switchTab('settings')" data-tab="settings" class="nav-btn w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all hover:bg-slate-800 hover:text-white">
+                        <div class="flex items-center gap-3">
+                            <i class="fa-solid fa-gear w-5 text-center"></i>
+                            <span>Cài đặt & Sao lưu</span>
+                        </div>
+                    </button>
+                </div>
+            </nav>
+
+            <!-- Quick Backup Footer in Sidebar -->
+            <div class="p-4 bg-slate-950/60 border-t border-slate-800">
+                <button onclick="exportJSON()" class="w-full py-2.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-medium flex items-center justify-center gap-2 transition border border-slate-700">
+                    <i class="fa-solid fa-download text-emerald-400"></i>
+                    <span>Sao lưu dữ liệu nhanh</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+            
+            <!-- Top Mobile/Desktop Header -->
+            <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 lg:px-8 shrink-0">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+                        <i class="fa-solid fa-bars text-xl"></i>
+                    </button>
+                    <h2 id="page-title" class="text-lg lg:text-xl font-bold text-slate-800">Tổng quan hoạt động</h2>
+                </div>
+
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <button onclick="openRepairModal()" class="px-3 py-2 sm:px-4 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 shadow-sm transition">
+                        <i class="fa-solid fa-plus"></i>
+                        <span class="hidden sm:inline">Tiếp nhận xe</span>
+                        <span class="sm:hidden">Sửa xe</span>
+                    </button>
+                    <button onclick="openStockOutModal()" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-2 transition">
+                        <i class="fa-solid fa-cart-shopping text-amber-600"></i>
+                        <span class="hidden md:inline">Bán lẻ phụ tùng</span>
+                        <span class="md:hidden">Bán lẻ</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Scrollable Tab Views -->
+            <main class="flex-1 overflow-y-auto p-4 lg:p-8 space-y-6">
+
+                <!-- ==================== TAB 1: DASHBOARD ==================== -->
+                <section id="tab-dashboard" class="tab-content space-y-6">
+                    <!-- Filter Bar -->
+                    <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
+                        <div class="flex items-center gap-2 text-sm text-slate-600">
+                            <i class="fa-regular fa-calendar text-emerald-600"></i>
+                            <span>Kỳ thống kê:</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <select id="dash-period" onchange="renderDashboard()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="today">Hôm nay</option>
+                                <option value="month" selected>Tháng này</option>
+                                <option value="all">Toàn thời gian</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- KPI Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-6">
+                        <!-- Doanh thu -->
+                        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-start justify-between">
+                            <div>
+                                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tổng Doanh Thu</p>
+                                <h3 class="text-2xl font-bold text-slate-900 mt-1" id="kpi-revenue">0 ₫</h3>
+                                <p class="text-xs text-emerald-600 mt-2 font-medium flex items-center gap-1">
+                                    <i class="fa-solid fa-arrow-trend-up"></i> Sửa chữa & Bán lẻ
+                                </p>
+                            </div>
+                            <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg">
+                                <i class="fa-solid fa-sack-dollar"></i>
+                            </div>
+                        </div>
+
+                        <!-- Chi phí -->
+                        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-start justify-between">
+                            <div>
+                                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tổng Chi Phí</p>
+                                <h3 class="text-2xl font-bold text-slate-900 mt-1" id="kpi-expense">0 ₫</h3>
+                                <p class="text-xs text-rose-500 mt-2 font-medium flex items-center gap-1">
+                                    <i class="fa-solid fa-arrow-trend-down"></i> Nhập hàng & Vận hành
+                                </p>
+                            </div>
+                            <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-lg">
+                                <i class="fa-solid fa-file-invoice-dollar"></i>
+                            </div>
+                        </div>
+
+                        <!-- Lợi nhuận ròng -->
+                        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-start justify-between">
+                            <div>
+                                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Chênh Lệch Thu - Chi</p>
+                                <h3 class="text-2xl font-bold text-slate-900 mt-1" id="kpi-profit">0 ₫</h3>
+                                <p class="text-xs text-slate-500 mt-2 font-medium">Dòng tiền thực tế trong kỳ</p>
+                            </div>
+                            <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg">
+                                <i class="fa-solid fa-scale-balanced"></i>
+                            </div>
+                        </div>
+
+                        <!-- Tiến độ xưởng -->
+                        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-start justify-between">
+                            <div>
+                                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Xe Tại Xưởng / Hoàn Thành</p>
+                                <h3 class="text-2xl font-bold text-slate-900 mt-1">
+                                    <span id="kpi-cars-active" class="text-amber-600">0</span>
+                                    <span class="text-slate-300 text-lg font-normal">/</span>
+                                    <span id="kpi-cars-done" class="text-emerald-600">0</span>
+                                </h3>
+                                <p class="text-xs text-slate-500 mt-2 font-medium">Đang xử lý / Đã bàn giao</p>
+                            </div>
+                            <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg">
+                                <i class="fa-solid fa-motorcycle"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Charts & Alerts Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Chart Card -->
+                        <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+                            <div class="flex items-center justify-between mb-4">
+                                <h4 class="font-bold text-slate-800">Biểu đồ Thu - Chi 7 ngày gần nhất</h4>
+                                <span class="text-xs text-slate-400">Đơn vị: VNĐ</span>
+                            </div>
+                            <div class="relative h-72 w-full">
+                                <canvas id="financeChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Low Stock Warning Card -->
+                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 flex flex-col">
+                            <div class="flex items-center justify-between mb-4">
+                                <h4 class="font-bold text-slate-800 flex items-center gap-2">
+                                    <i class="fa-solid fa-triangle-exclamation text-rose-500"></i>
+                                    Cảnh báo sắp hết hàng
+                                </h4>
+                                <button onclick="switchTab('inventory')" class="text-xs font-semibold text-emerald-600 hover:underline">Xem kho</button>
+                            </div>
+                            <div id="dash-low-stock-list" class="flex-1 overflow-y-auto space-y-3 max-h-72 pr-1">
+                                <!-- Dynamic items -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Repairs Table -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                            <h4 class="font-bold text-slate-800">Xe đang tiếp nhận & sửa chữa gần đây</h4>
+                            <button onclick="switchTab('repairs')" class="text-xs font-semibold text-emerald-600 hover:underline">Tất cả phiếu &rarr;</button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                        <th class="py-3 px-4 font-semibold">Mã Phiếu</th>
+                                        <th class="py-3 px-4 font-semibold">Khách hàng</th>
+                                        <th class="py-3 px-4 font-semibold">Dòng xe / Biển số</th>
+                                        <th class="py-3 px-4 font-semibold">Trạng thái</th>
+                                        <th class="py-3 px-4 font-semibold text-right">Tổng tiền</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dash-recent-repairs" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== TAB 2: REPAIRS (PHIẾU SỬA CHỮA) ==================== -->
+                <section id="tab-repairs" class="tab-content hidden space-y-6">
+                    <!-- Controls -->
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-col md:flex-row gap-3 justify-between">
+                        <div class="flex flex-1 flex-wrap gap-3">
+                            <div class="relative flex-1 min-w-[220px]">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                                <input type="text" id="repair-search" oninput="renderRepairs()" placeholder="Tìm tên khách, SĐT, biển số, dòng xe, mã phiếu..." class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <select id="repair-filter-status" onchange="renderRepairs()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="ALL">Tất cả trạng thái</option>
+                                <option value="Chờ kiểm tra">Chờ kiểm tra</option>
+                                <option value="Đang sửa">Đang sửa</option>
+                                <option value="Hoàn thành">Hoàn thành (Chờ giao)</option>
+                                <option value="Đã giao xe">Đã giao xe & Thanh toán</option>
+                            </select>
+                        </div>
+                        <button onclick="openRepairModal()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-medium flex items-center justify-center gap-2 shadow-sm transition">
+                            <i class="fa-solid fa-plus"></i> Tạo phiếu sửa chữa
+                        </button>
+                    </div>
+
+                    <!-- Repairs List -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                        <th class="py-3.5 px-4 font-semibold">Mã / Ngày</th>
+                                        <th class="py-3.5 px-4 font-semibold">Khách hàng</th>
+                                        <th class="py-3.5 px-4 font-semibold">Xe điện & Lỗi tiếp nhận</th>
+                                        <th class="py-3.5 px-4 font-semibold">Kỹ thuật viên</th>
+                                        <th class="py-3.5 px-4 font-semibold">Trạng thái</th>
+                                        <th class="py-3.5 px-4 font-semibold text-right">Tổng cộng</th>
+                                        <th class="py-3.5 px-4 font-semibold text-center">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="repairs-table-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== TAB 3: INVENTORY (KHO PHỤ TÙNG) ==================== -->
+                <section id="tab-inventory" class="tab-content hidden space-y-6">
+                    <!-- Sub-tabs & Action Buttons -->
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-col lg:flex-row gap-4 justify-between items-start lg:items-center">
+                        <div class="flex gap-2 bg-slate-100 p-1 rounded-xl">
+                            <button onclick="switchInvSubTab('parts')" id="subtab-btn-parts" class="px-4 py-1.5 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition">Danh mục Phụ tùng</button>
+                            <button onclick="switchInvSubTab('logs')" id="subtab-btn-logs" class="px-4 py-1.5 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition">Lịch sử Nhập / Xuất</button>
+                        </div>
+
+                        <div class="flex flex-wrap gap-2 w-full lg:w-auto">
+                            <button onclick="openPartModal()" class="flex-1 sm:flex-none px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition">
+                                <i class="fa-solid fa-plus"></i> Thêm mã phụ tùng
+                            </button>
+                            <button onclick="openStockInModal()" class="flex-1 sm:flex-none px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition">
+                                <i class="fa-solid fa-arrow-down-to-bracket"></i> Nhập kho
+                            </button>
+                            <button onclick="openStockOutModal()" class="flex-1 sm:flex-none px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-medium flex items-center justify-center gap-2 transition">
+                                <i class="fa-solid fa-cart-shopping"></i> Xuất / Bán lẻ
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Sub-tab 1: Parts List -->
+                    <div id="inv-subtab-parts" class="space-y-4">
+                        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-wrap gap-3 items-center justify-between">
+                            <div class="relative flex-1 min-w-[240px]">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                                <input type="text" id="part-search" oninput="renderInventory()" placeholder="Tìm mã hàng, tên phụ tùng (VD: Ắc quy, IC, Lốp...)" class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div class="flex items-center gap-4 text-sm">
+                                <label class="flex items-center gap-2 cursor-pointer select-none text-slate-700 font-medium">
+                                    <input type="checkbox" id="filter-low-stock" onchange="renderInventory()" class="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4">
+                                    <span>Chỉ hiện hàng sắp hết</span>
+                                </label>
+                                <div class="hidden sm:block text-slate-500 border-l pl-4">
+                                    Tổng giá trị vốn kho: <strong id="total-stock-value" class="text-slate-900">0 ₫</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                            <th class="py-3.5 px-4 font-semibold">Mã PT</th>
+                                            <th class="py-3.5 px-4 font-semibold">Tên phụ tùng</th>
+                                            <th class="py-3.5 px-4 font-semibold">ĐVT</th>
+                                            <th class="py-3.5 px-4 font-semibold text-right">Giá nhập</th>
+                                            <th class="py-3.5 px-4 font-semibold text-right">Giá bán lẻ</th>
+                                            <th class="py-3.5 px-4 font-semibold text-center">Tồn kho</th>
+                                            <th class="py-3.5 px-4 font-semibold text-center">Thao tác</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="parts-table-body" class="divide-y divide-slate-100 text-sm">
+                                        <!-- Dynamic rows -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sub-tab 2: Inventory Logs -->
+                    <div id="inv-subtab-logs" class="hidden space-y-4">
+                        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-wrap gap-3 items-center justify-between">
+                            <div class="flex flex-wrap gap-3 flex-1">
+                                <div class="relative flex-1 min-w-[220px]">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                                    <input type="text" id="log-search" oninput="renderStockLogs()" placeholder="Tìm mã GD, tên phụ tùng, khách hàng, ghi chú..." class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <select id="log-filter-type" onchange="renderStockLogs()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <option value="ALL">Tất cả giao dịch kho</option>
+                                    <option value="NHẬP KHO">Nhập kho (+)</option>
+                                    <option value="BÁN LẺ">Xuất bán lẻ (-)</option>
+                                    <option value="SỬA CHỮA">Xuất sửa chữa (-)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                            <th class="py-3.5 px-4 font-semibold">Mã / Thời gian</th>
+                                            <th class="py-3.5 px-4 font-semibold">Loại GD</th>
+                                            <th class="py-3.5 px-4 font-semibold">Chi tiết phụ tùng</th>
+                                            <th class="py-3.5 px-4 font-semibold text-center">SL</th>
+                                            <th class="py-3.5 px-4 font-semibold text-right">Tổng tiền</th>
+                                            <th class="py-3.5 px-4 font-semibold">Khách hàng / Ghi chú</th>
+                                            <th class="py-3.5 px-4 font-semibold text-center">Thao tác</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="stock-logs-table-body" class="divide-y divide-slate-100 text-sm">
+                                        <!-- Dynamic rows -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== TAB 4: FINANCE (SỔ QUỸ THU CHI) ==================== -->
+                <section id="tab-finance" class="tab-content hidden space-y-6">
+                    <!-- Summary Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 border-l-4 border-l-emerald-500">
+                            <p class="text-xs font-semibold text-slate-400 uppercase">Tổng Thu (Theo bộ lọc)</p>
+                            <h3 class="text-2xl font-bold text-emerald-600 mt-1" id="fin-total-in">0 ₫</h3>
+                        </div>
+                        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 border-l-4 border-l-rose-500">
+                            <p class="text-xs font-semibold text-slate-400 uppercase">Tổng Chi (Theo bộ lọc)</p>
+                            <h3 class="text-2xl font-bold text-rose-600 mt-1" id="fin-total-out">0 ₫</h3>
+                        </div>
+                        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 border-l-4 border-l-blue-500">
+                            <p class="text-xs font-semibold text-slate-400 uppercase">Tồn Quỹ Thực Tế (Toàn bộ)</p>
+                            <h3 class="text-2xl font-bold text-slate-900 mt-1" id="fin-balance">0 ₫</h3>
+                        </div>
+                    </div>
+
+                    <!-- Filters & Add Button -->
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex flex-wrap gap-3 justify-between items-center">
+                        <div class="flex flex-wrap gap-2 items-center">
+                            <select id="fin-filter-type" onchange="renderFinance()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm">
+                                <option value="ALL">Tất cả Thu & Chi</option>
+                                <option value="IN">Chỉ Phiếu Thu (+)</option>
+                                <option value="OUT">Chỉ Phiếu Chi (-)</option>
+                            </select>
+                            <select id="fin-filter-method" onchange="renderFinance()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm">
+                                <option value="ALL">Mọi hình thức TT</option>
+                                <option value="Tiền mặt">Tiền mặt</option>
+                                <option value="Chuyển khoản">Chuyển khoản</option>
+                            </select>
+                            <input type="date" id="fin-date-from" onchange="renderFinance()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm">
+                            <span class="text-slate-400 text-sm">đến</span>
+                            <input type="date" id="fin-date-to" onchange="renderFinance()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm">
+                            <button onclick="resetFinanceFilters()" class="text-xs text-slate-500 hover:text-slate-800 px-2 py-1">Xóa lọc</button>
+                        </div>
+
+                        <button onclick="openTransactionModal()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-medium flex items-center gap-2 shadow-sm transition">
+                            <i class="fa-solid fa-plus"></i> Lập phiếu Thu / Chi
+                        </button>
+                    </div>
+
+                    <!-- Transactions Table -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                        <th class="py-3.5 px-4 font-semibold">Mã / Ngày</th>
+                                        <th class="py-3.5 px-4 font-semibold">Loại</th>
+                                        <th class="py-3.5 px-4 font-semibold">Hạng mục</th>
+                                        <th class="py-3.5 px-4 font-semibold">Nội dung diễn giải</th>
+                                        <th class="py-3.5 px-4 font-semibold">Hình thức</th>
+                                        <th class="py-3.5 px-4 font-semibold text-right">Số tiền</th>
+                                        <th class="py-3.5 px-4 font-semibold text-center">Xóa</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="finance-table-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ==================== TAB 5: SETTINGS & BACKUP ==================== -->
+                <section id="tab-settings" class="tab-content hidden space-y-6 max-w-4xl">
+                    <!-- Shop Info Form -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+                        <h3 class="text-lg font-bold text-slate-800 mb-1">Thông tin cửa hàng & Hóa đơn in</h3>
+                        <p class="text-xs text-slate-500 mb-5">Thông tin này sẽ hiển thị trên đầu phiếu sửa chữa, hóa đơn bán lẻ và hóa đơn thanh toán khi in cho khách.</p>
+
+                        <form id="settings-form" onsubmit="saveSettings(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Tên cửa hàng / Trung tâm sửa chữa *</label>
+                                <input type="text" id="set-shop-name" required class="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Số điện thoại / Hotline *</label>
+                                <input type="text" id="set-shop-phone" required class="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Địa chỉ cửa hàng</label>
+                                <input type="text" id="set-shop-address" class="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Thông tin chuyển khoản (Ngân hàng - STK - Chủ TK)</label>
+                                <input type="text" id="set-shop-bank" placeholder="VD: Vietcombank - 0123456789 - NGUYEN VAN A" class="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Lời cảm ơn cuối hóa đơn</label>
+                                <input type="text" id="set-shop-footer" class="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            </div>
+                            <div class="md:col-span-2 flex justify-end pt-2">
+                                <button type="submit" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold shadow-sm transition">
+                                    <i class="fa-solid fa-floppy-disk mr-1"></i> Lưu cài đặt
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Backup & Restore -->
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 space-y-5">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-800 mb-1">Sao lưu, Khôi phục & Xuất báo cáo</h3>
+                            <p class="text-xs text-slate-500">Dữ liệu được lưu tự động trên trình duyệt này. Hãy thường xuyên tải file sao lưu JSON để phòng trường hợp đổi máy hoặc xóa lịch sử trình duyệt.</p>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <!-- Export JSON -->
+                            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col justify-between gap-3">
+                                <div>
+                                    <div class="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center mb-2">
+                                        <i class="fa-solid fa-file-export"></i>
+                                    </div>
+                                    <h4 class="font-bold text-sm text-slate-800">Xuất file sao lưu (JSON)</h4>
+                                    <p class="text-xs text-slate-500 mt-1">Tải toàn bộ dữ liệu phiếu sửa, kho và sổ quỹ về máy tính/điện thoại.</p>
+                                </div>
+                                <button onclick="exportJSON()" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition">Tải file JSON</button>
+                            </div>
+
+                            <!-- Import JSON -->
+                            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col justify-between gap-3">
+                                <div>
+                                    <div class="w-9 h-9 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center mb-2">
+                                        <i class="fa-solid fa-file-import"></i>
+                                    </div>
+                                    <h4 class="font-bold text-sm text-slate-800">Khôi phục từ file (JSON)</h4>
+                                    <p class="text-xs text-slate-500 mt-1">Nạp lại dữ liệu từ file sao lưu đã tải trước đó.</p>
+                                </div>
+                                <label class="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold text-center cursor-pointer transition">
+                                    Chọn file JSON
+                                    <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
+                                </label>
+                            </div>
+
+                            <!-- Export CSV -->
+                            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col justify-between gap-3">
+                                <div>
+                                    <div class="w-9 h-9 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center mb-2">
+                                        <i class="fa-solid fa-file-csv"></i>
+                                    </div>
+                                    <h4 class="font-bold text-sm text-slate-800">Xuất Excel / CSV</h4>
+                                    <p class="text-xs text-slate-500 mt-1">Xuất danh sách tồn kho phụ tùng và sổ thu chi ra file CSV mở bằng Excel.</p>
+                                </div>
+                                <div class="flex gap-2">
+                                    <button onclick="exportCSV('inventory')" class="flex-1 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold transition">CSV Kho</button>
+                                    <button onclick="exportCSV('finance')" class="flex-1 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition">CSV Thu Chi</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Demo Data & Reset -->
+                        <div class="pt-4 border-t border-slate-200 flex flex-wrap gap-3 justify-between items-center">
+                            <button onclick="loadSampleData()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition">
+                                <i class="fa-solid fa-wand-magic-sparkles text-emerald-600 mr-1"></i> Nạp lại dữ liệu mẫu dùng thử
+                            </button>
+                            <button onclick="clearAllData()" class="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl text-xs font-semibold transition">
+                                <i class="fa-solid fa-trash-can mr-1"></i> Xóa toàn bộ dữ liệu làm lại từ đầu
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODALS (CÁC HỘP THOẠI NHẬP LIỆU & IN HÓA ĐƠN)                            -->
+    <!-- ========================================================================= -->
+
+    <!-- 1. MODAL PHIẾU SỬA CHỮA -->
+    <div id="repair-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-2 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-auto max-h-[95vh] flex flex-col">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+                <h3 class="font-bold text-base sm:text-lg" id="repair-modal-title">Tạo Phiếu Tiếp Nhận & Sửa Chữa Xe Điện</h3>
+                <button onclick="closeModal('repair-modal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+
+            <form id="repair-form" onsubmit="saveRepair(event)" class="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
+                <input type="hidden" id="rep-id">
+
+                <!-- Thông tin khách & xe -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tên khách hàng *</label>
+                        <input type="text" id="rep-cust-name" required placeholder="VD: Anh Minh" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Số điện thoại *</label>
+                        <input type="tel" id="rep-cust-phone" required placeholder="0909xxxxxx" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Dòng xe điện (Tự nhập hoặc chọn gợi ý) *</label>
+                        <input type="text" id="rep-bike-model" required list="ev-models-list" autocomplete="off" placeholder="Nhập tự do dòng xe, đời xe, màu sắc..." class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <datalist id="ev-models-list">
+                            <option value="VinFast Evo200">
+                            <option value="VinFast Evo200 Lite">
+                            <option value="VinFast Evo Grand">
+                            <option value="VinFast Feliz S">
+                            <option value="VinFast Klara S">
+                            <option value="VinFast Theon S">
+                            <option value="VinFast Vento S">
+                            <option value="Yadea Xmen Neo">
+                            <option value="Yadea G5">
+                            <option value="Yadea Odora S">
+                            <option value="Yadea Voltguard">
+                            <option value="Pega Cap A / NewTech">
+                            <option value="Dibao Pansy / Gogo">
+                            <option value="Dat Bike Weaver++ / Quantum">
+                            <option value="Xe đạp điện M133 / Nijia">
+                        </datalist>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Biển số xe / Số khung</label>
+                        <input type="text" id="rep-plate" placeholder="VD: 59X3-123.45" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm uppercase">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Kỹ thuật viên phụ trách</label>
+                        <input type="text" id="rep-tech" placeholder="VD: Thợ Hùng" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Trạng thái sửa chữa</label>
+                        <select id="rep-status" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium">
+                            <option value="Chờ kiểm tra">Chờ kiểm tra</option>
+                            <option value="Đang sửa">Đang sửa</option>
+                            <option value="Hoàn thành">Hoàn thành (Chờ giao)</option>
+                            <option value="Đã giao xe">Đã giao xe</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2 lg:col-span-3">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tình trạng xe / Yêu cầu của khách *</label>
+                        <input type="text" id="rep-issue" required placeholder="VD: Xe sạc không vào điện, chết IC, thay bộ 5 bình ắc quy..." class="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm">
+                    </div>
+                </div>
+
+                <!-- Danh sách phụ tùng thay thế & công thợ -->
+                <div class="space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="font-bold text-sm text-slate-800">Hạng mục Phụ tùng thay thế & Tiền công thợ</h4>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="addRepairItemRow('part')" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold transition">
+                                + Thêm phụ tùng kho
+                            </button>
+                            <button type="button" onclick="addRepairItemRow('labor')" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold transition">
+                                + Thêm tiền công / Dịch vụ
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="border border-slate-200 rounded-xl overflow-x-auto">
+                        <table class="w-full text-left border-collapse min-w-[540px]">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                    <th class="py-2 px-3 w-28">Loại</th>
+                                    <th class="py-2 px-3">Tên phụ tùng / Công việc</th>
+                                    <th class="py-2 px-3 w-20 text-center">SL</th>
+                                    <th class="py-2 px-3 w-32 text-right">Đơn giá</th>
+                                    <th class="py-2 px-3 w-32 text-right">Thành tiền</th>
+                                    <th class="py-2 px-3 w-10"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="repair-items-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Tổng kết & Thanh toán -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                    <div class="bg-amber-50/70 border border-amber-200/80 p-4 rounded-xl space-y-3">
+                        <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                            <input type="checkbox" id="rep-paid" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
+                            <span class="text-sm font-bold text-slate-800">Khách đã thanh toán phiếu này</span>
+                        </label>
+                        <div class="flex items-center gap-3">
+                            <span class="text-xs text-slate-600">Hình thức:</span>
+                            <select id="rep-payment-method" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium">
+                                <option value="Tiền mặt">Tiền mặt</option>
+                                <option value="Chuyển khoản">Chuyển khoản</option>
+                            </select>
+                        </div>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">
+                            <i class="fa-solid fa-circle-info text-amber-600 mr-1"></i>
+                            Khi chọn <strong>"Hoàn thành"</strong> hoặc <strong>"Đã giao xe"</strong>, hệ thống tự động trừ tồn kho phụ tùng. Khi tích <strong>"Đã thanh toán"</strong>, hệ thống tự động tạo Phiếu Thu vào Sổ quỹ.
+                        </p>
+                    </div>
+
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2.5">
+                        <div class="flex justify-between text-sm text-slate-600">
+                            <span>Tạm tính:</span>
+                            <span id="rep-subtotal" class="font-semibold">0 ₫</span>
+                        </div>
+                        <div class="flex items-center justify-between text-sm text-slate-600">
+                            <span>Giảm giá (VNĐ):</span>
+                            <input type="number" id="rep-discount" value="0" min="0" step="1000" oninput="recalcRepairTotal()" class="w-32 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-right text-sm font-medium">
+                        </div>
+                        <div class="pt-2 border-t border-slate-200 flex justify-between items-center">
+                            <span class="font-bold text-slate-800">TỔNG THANH TOÁN:</span>
+                            <span id="rep-grand-total" class="text-xl font-bold text-emerald-600">0 ₫</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-4 border-t border-slate-200 shrink-0">
+                    <button type="button" onclick="closeModal('repair-modal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">Đóng</button>
+                    <button type="submit" class="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold shadow-sm transition">
+                        <i class="fa-solid fa-check mr-1"></i> Lưu Phiếu Sửa Chữa
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. MODAL THÊM / SỬA MÃ PHỤ TÙNG -->
+    <div id="part-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <h3 class="font-bold text-base" id="part-modal-title">Thêm Phụ Tùng Mới</h3>
+                <button onclick="closeModal('part-modal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="part-form" onsubmit="savePart(event)" class="p-6 space-y-4">
+                <input type="hidden" id="part-id">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Mã phụ tùng *</label>
+                        <input type="text" id="part-sku" required placeholder="VD: AQ-12V30A" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm uppercase">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Đơn vị tính *</label>
+                        <input type="text" id="part-unit" required placeholder="Cái, Bộ, Bình, Cặp..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tên phụ tùng xe điện *</label>
+                    <input type="text" id="part-name" required placeholder="VD: Bộ 5 bình ắc quy Thiên Năng 60V-30Ah" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Giá nhập vốn (VNĐ) *</label>
+                        <input type="number" id="part-cost" required min="0" step="1000" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Giá bán lẻ (VNĐ) *</label>
+                        <input type="number" id="part-price" required min="0" step="1000" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tồn kho hiện tại</label>
+                        <input type="number" id="part-stock" required min="0" value="0" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Định mức cảnh báo hết</label>
+                        <input type="number" id="part-min-stock" required min="0" value="3" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('part-modal')" class="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-100">Hủy</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold">Lưu phụ tùng</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. MODAL NHẬP KHO (THÊM MỚI & SỬA) -->
+    <div id="stock-in-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-emerald-700 text-white flex items-center justify-between">
+                <h3 class="font-bold text-base" id="sin-modal-title"><i class="fa-solid fa-arrow-down-to-bracket mr-2"></i>Phiếu Nhập Kho Phụ Tùng</h3>
+                <button onclick="closeModal('stock-in-modal')" class="text-emerald-200 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form onsubmit="processStockIn(event)" class="p-6 space-y-4">
+                <input type="hidden" id="sin-log-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Chọn phụ tùng nhập kho *</label>
+                    <select id="sin-part-id" required onchange="onStockInPartChange()" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Số lượng nhập *</label>
+                        <input type="number" id="sin-qty" required min="1" value="1" oninput="updateStockInTotal()" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Đơn giá nhập (VNĐ) *</label>
+                        <input type="number" id="sin-cost" required min="0" step="1000" oninput="updateStockInTotal()" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Thời gian giao dịch</label>
+                    <input type="datetime-local" id="sin-datetime" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nhà cung cấp / Ghi chú</label>
+                    <input type="text" id="sin-note" placeholder="VD: Nhập đại lý Ắc quy Minh Phát" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                </div>
+                <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                    <div class="flex justify-between text-sm font-bold">
+                        <span>Tổng tiền nhập hàng:</span>
+                        <span id="sin-total-display" class="text-rose-600">0 ₫</span>
+                    </div>
+                    <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
+                        <input type="checkbox" id="sin-create-expense" checked class="rounded text-emerald-600">
+                        <span>Đồng bộ Phiếu Chi trong Sổ Quỹ</span>
+                    </label>
+                    <select id="sin-method" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white">
+                        <option value="Chuyển khoản">Thanh toán: Chuyển khoản</option>
+                        <option value="Tiền mặt">Thanh toán: Tiền mặt</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeModal('stock-in-modal')" class="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-100">Hủy</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold">Lưu phiếu nhập</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. MODAL XUẤT KHO / BÁN LẺ ĐA SẢN PHẨM & IN HÓA ĐƠN -->
+    <div id="stock-out-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-2 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden my-auto max-h-[95vh] flex flex-col">
+            <div class="px-6 py-4 bg-amber-600 text-white flex items-center justify-between shrink-0">
+                <h3 class="font-bold text-base" id="sout-modal-title"><i class="fa-solid fa-cart-shopping mr-2"></i>Xuất Kho / Bán Lẻ Phụ Tùng</h3>
+                <button onclick="closeModal('stock-out-modal')" class="text-amber-100 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="stock-out-form" onsubmit="processStockOut(event, false)" class="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
+                <input type="hidden" id="sout-log-id">
+
+                <!-- Thông tin khách hàng & thời gian -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tên khách hàng (Tùy chọn)</label>
+                        <input type="text" id="sout-cust-name" placeholder="VD: Khách lẻ / Anh Nam" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Số điện thoại</label>
+                        <input type="tel" id="sout-cust-phone" placeholder="09xx..." class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Thời gian xuất bán</label>
+                        <input type="datetime-local" id="sout-datetime" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm">
+                    </div>
+                </div>
+
+                <!-- Danh sách phụ tùng bán lẻ -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Danh sách phụ tùng xuất bán</h4>
+                        <button type="button" onclick="addStockOutRow()" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-semibold transition">
+                            + Thêm phụ tùng
+                        </button>
+                    </div>
+
+                    <div class="border border-slate-200 rounded-xl overflow-x-auto">
+                        <table class="w-full text-left border-collapse min-w-[520px]">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                    <th class="py-2 px-3">Phụ tùng trong kho</th>
+                                    <th class="py-2 px-3 w-20 text-center">Tồn</th>
+                                    <th class="py-2 px-3 w-20 text-center">SL bán</th>
+                                    <th class="py-2 px-3 w-32 text-right">Đơn giá</th>
+                                    <th class="py-2 px-3 w-32 text-right">Thành tiền</th>
+                                    <th class="py-2 px-3 w-10"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="sout-items-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Dynamic rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Ghi chú & Thanh toán -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                    <div class="space-y-2">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú đơn hàng</label>
+                            <input type="text" id="sout-note" placeholder="VD: Bảo hành 6 tháng theo tem..." class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                        </div>
+                        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
+                            <input type="checkbox" id="sout-create-income" checked class="rounded text-emerald-600">
+                            <span>Đồng bộ Phiếu Thu vào Sổ Quỹ</span>
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-slate-500">Thanh toán:</span>
+                            <select id="sout-method" class="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-slate-50">
+                                <option value="Tiền mặt">Tiền mặt</option>
+                                <option value="Chuyển khoản">Chuyển khoản</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col justify-between">
+                        <div class="flex justify-between items-center text-base font-bold text-slate-900">
+                            <span>TỔNG THANH TOÁN:</span>
+                            <span id="sout-total-display" class="text-emerald-600 text-xl">0 ₫</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-2">* Tồn kho sẽ được tự động trừ theo số lượng bán thực tế.</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap justify-end gap-2.5 pt-4 border-t border-slate-200 shrink-0">
+                    <button type="button" onclick="closeModal('stock-out-modal')" class="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-100">Hủy</button>
+                    <button type="submit" class="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm font-semibold transition">
+                        Lưu Đơn Xuất
+                    </button>
+                    <button type="button" onclick="submitStockOutAndPrint()" class="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-semibold shadow-sm flex items-center gap-2 transition">
+                        <i class="fa-solid fa-print"></i> Lưu & In Hóa Đơn
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. MODAL LẬP PHIẾU THU / CHI THỦ CÔNG -->
+    <div id="transaction-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <h3 class="font-bold text-base">Lập Phiếu Thu / Chi</h3>
+                <button onclick="closeModal('transaction-modal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form onsubmit="saveTransaction(event)" class="p-6 space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="tx-type" value="IN" checked class="peer hidden">
+                        <div class="py-2.5 text-center rounded-xl border border-slate-200 peer-checked:bg-emerald-50 peer-checked:border-emerald-500 peer-checked:text-emerald-700 font-semibold text-sm transition">
+                            + Phiếu Thu
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="tx-type" value="OUT" class="peer hidden">
+                        <div class="py-2.5 text-center rounded-xl border border-slate-200 peer-checked:bg-rose-50 peer-checked:border-rose-500 peer-checked:text-rose-700 font-semibold text-sm transition">
+                            - Phiếu Chi
+                        </div>
+                    </label>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Hạng mục *</label>
+                    <select id="tx-category" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white">
+                        <option value="Chi phí mặt bằng / Điện nước">Chi phí mặt bằng / Điện nước</option>
+                        <option value="Lương / Thưởng nhân viên">Lương / Thưởng nhân viên</option>
+                        <option value="Mua dụng cụ / Đồ nghề">Mua dụng cụ / Đồ nghề</option>
+                        <option value="Chi nhập hàng ngoài">Chi nhập hàng ngoài</option>
+                        <option value="Thu dịch vụ khác">Thu dịch vụ khác</option>
+                        <option value="Thu / Chi khác">Thu / Chi khác</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Số tiền (VNĐ) *</label>
+                        <input type="number" id="tx-amount" required min="1000" step="1000" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Hình thức</label>
+                        <select id="tx-method" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white">
+                            <option value="Tiền mặt">Tiền mặt</option>
+                            <option value="Chuyển khoản">Chuyển khoản</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Ngày giao dịch</label>
+                    <input type="date" id="tx-date" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nội dung diễn giải *</label>
+                    <input type="text" id="tx-note" required placeholder="VD: Đóng tiền điện tháng 12" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm">
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeModal('transaction-modal')" class="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-100">Hủy</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold">Lưu phiếu</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 6. MODAL XEM TRƯỚC & IN HÓA ĐƠN -->
+    <div id="invoice-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-auto">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between no-print">
+                <h3 class="font-bold text-base">Xem trước Phiếu / Hóa Đơn</h3>
+                <div class="flex items-center gap-2">
+                    <button onclick="window.print()" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow">
+                        <i class="fa-solid fa-print"></i> In Hóa Đơn
+                    </button>
+                    <button onclick="closeModal('invoice-modal')" class="text-slate-400 hover:text-white ml-2"><i class="fa-solid fa-xmark text-xl"></i></button>
+                </div>
+            </div>
+
+            <!-- Vùng nội dung sẽ được in -->
+            <div id="print-area" class="p-6 sm:p-8 bg-white text-slate-900 text-sm">
+                <!-- Dynamic Invoice Content -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- JAVASCRIPT APPLICATION LOGIC                                              -->
+    <!-- ========================================================================= -->
+    <script>
+        // ==================== 1. STATE & STORAGE MANAGEMENT ====================
+        const STORAGE_KEY = 'EVCARE_PRO_DB_V1';
+
+        let appData = {
+            settings: {
+                shopName: 'TRUNG TÂM SỬA CHỮA XE ĐIỆN EV CARE',
+                shopPhone: '0909 888 999',
+                shopAddress: '123 Đường Lê Lợi, Phường Trung Tâm, TP. Biên Hòa',
+                shopBank: 'Vietcombank - 0121000999888 - NGUYEN VAN AN',
+                shopFooter: 'Cảm ơn quý khách! Bảo hành ắc quy & phụ tùng theo tem dán trên sản phẩm.'
+            },
+            parts: [],
+            repairs: [],
+            stockLogs: [],
+            transactions: []
+        };
+
+        let financeChartInstance = null;
+
+        // Khởi tạo ứng dụng khi tải trang
+        window.onload = function() {
+            loadFromStorage();
+            if (appData.parts.length === 0 && appData.repairs.length === 0 && appData.transactions.length === 0) {
+                seedDefaultData();
+            }
+            applySettingsToUI();
+            renderAll();
+        };
+
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    appData = { ...appData, ...parsed };
+                }
+            } catch (e) {
+                console.error('Lỗi đọc dữ liệu LocalStorage:', e);
+                showToast('Không thể đọc dữ liệu cũ từ trình duyệt', 'error');
+            }
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+                updateBadges();
+            } catch (e) {
+                console.error('Lỗi lưu LocalStorage:', e);
+                showToast('Bộ nhớ trình duyệt đầy, hãy xuất file sao lưu JSON!', 'error');
+            }
+        }
+
+        // Tạo dữ liệu mẫu thực tế cho ngành sửa xe điện
+        function seedDefaultData() {
+            const today = getTodayStr();
+            const yesterday = getOffsetDateStr(-1);
+            const twoDaysAgo = getOffsetDateStr(-2);
+
+            appData.parts = [
+                { id: 'P1', sku: 'AQ-48V20A', name: 'Bộ 4 bình ắc quy Thiên Năng 48V-20Ah', unit: 'Bộ', cost: 1650000, price: 2150000, stock: 5, minStock: 3 },
+                { id: 'P2', sku: 'AQ-60V30A', name: 'Bộ 5 bình ắc quy Yamato 60V-30Ah', unit: 'Bộ', cost: 2450000, price: 3100000, stock: 2, minStock: 3 },
+                { id: 'P3', sku: 'IC-1000W', name: 'IC điều tốc đa năng 48V-60V 1000W', unit: 'Cái', cost: 280000, price: 450000, stock: 8, minStock: 4 },
+                { id: 'P4', sku: 'SAC-60V', name: 'Cục sạc xe điện thông minh 60V-30Ah tự ngắt', unit: 'Cái', cost: 180000, price: 320000, stock: 10, minStock: 5 },
+                { id: 'P5', sku: 'LOP-909012', name: 'Lốp không săm Kenda 90/90-12 (VinFast/Yadea)', unit: 'Cái', cost: 310000, price: 460000, stock: 2, minStock: 4 },
+                { id: 'P6', sku: 'MP-DIA', name: 'Má phanh đĩa trước/sau xe máy điện', unit: 'Cặp', cost: 45000, price: 110000, stock: 15, minStock: 5 },
+                { id: 'P7', sku: 'TG-3TOC', name: 'Tay ga xe điện có nút 3 tốc độ + lùi', unit: 'Cái', cost: 75000, price: 160000, stock: 7, minStock: 3 }
+            ];
+
+            appData.repairs = [
+                {
+                    id: 'SC-' + Date.now().toString().slice(-5),
+                    date: today,
+                    custName: 'Chị Lan Anh',
+                    custPhone: '0912345678',
+                    bikeModel: 'VinFast Feliz S',
+                    plate: '60B1-889.12',
+                    tech: 'Thợ Hùng',
+                    issue: 'Xe đi nhanh hết điện, kiểm tra thay bộ ắc quy mới và má phanh sau',
+                    status: 'Đã giao xe',
+                    paid: true,
+                    paymentMethod: 'Chuyển khoản',
+                    stockDeducted: true,
+                    incomeRecorded: true,
+                    discount: 50000,
+                    items: [
+                        { type: 'part', partId: 'P2', name: 'Bộ 5 bình ắc quy Yamato 60V-30Ah', qty: 1, price: 3100000 },
+                        { type: 'part', partId: 'P6', name: 'Má phanh đĩa trước/sau xe máy điện', qty: 1, price: 110000 },
+                        { type: 'labor', partId: '', name: 'Công tháo lắp & bảo dưỡng phanh', qty: 1, price: 100000 }
+                    ],
+                    total: 3260000
+                },
+                {
+                    id: 'SC-' + (Date.now() + 1).toString().slice(-5),
+                    date: today,
+                    custName: 'Anh Quốc Bảo',
+                    custPhone: '0987654321',
+                    bikeModel: 'Yadea Xmen Neo',
+                    plate: '59X3-456.78',
+                    tech: 'Thợ Tuấn',
+                    issue: 'Vặn ga xe giật cục, chết IC điều tốc',
+                    status: 'Đang sửa',
+                    paid: false,
+                    paymentMethod: 'Tiền mặt',
+                    stockDeducted: false,
+                    incomeRecorded: false,
+                    discount: 0,
+                    items: [
+                        { type: 'part', partId: 'P3', name: 'IC điều tốc đa năng 48V-60V 1000W', qty: 1, price: 450000 },
+                        { type: 'labor', partId: '', name: 'Công đấu dây IC & kiểm tra động cơ', qty: 1, price: 120000 }
+                    ],
+                    total: 570000
+                }
+            ];
+
+            appData.transactions = [
+                { id: 'PT-1001', date: today, type: 'IN', category: 'Thu sửa chữa xe', amount: 3260000, method: 'Chuyển khoản', note: 'Thanh toán phiếu SC của Chị Lan Anh (60B1-889.12)' },
+                { id: 'PC-1002', date: yesterday, type: 'OUT', category: 'Nhập phụ tùng kho', amount: 4900000, method: 'Chuyển khoản', note: 'Nhập lô ắc quy Thiên Năng & Yamato' },
+                { id: 'PT-1003', date: twoDaysAgo, type: 'IN', category: 'Bán lẻ phụ tùng', amount: 640000, method: 'Tiền mặt', note: 'Bán lẻ 2 cục sạc 60V' }
+            ];
+
+            appData.stockLogs = [
+                {
+                    id: 'LOG-1001',
+                    timestamp: today + ' 09:30',
+                    type: 'SỬA CHỮA',
+                    refId: appData.repairs[0].id,
+                    partId: 'P2',
+                    partName: 'Bộ 5 bình ắc quy Yamato 60V-30Ah',
+                    qty: -1,
+                    price: 3100000,
+                    total: 3100000,
+                    note: 'Xuất cho phiếu sửa xe 60B1-889.12'
+                },
+                {
+                    id: 'LOG-1002',
+                    timestamp: yesterday + ' 14:15',
+                    type: 'NHẬP KHO',
+                    txId: 'PC-1002',
+                    partId: 'P2',
+                    partName: 'Bộ 5 bình ắc quy Yamato 60V-30Ah',
+                    qty: 2,
+                    price: 2450000,
+                    total: 4900000,
+                    note: 'Nhập hàng nhà cung cấp Thiên Năng'
+                },
+                {
+                    id: 'LOG-1003',
+                    timestamp: twoDaysAgo + ' 16:20',
+                    type: 'BÁN LẺ',
+                    txId: 'PT-1003',
+                    custName: 'Anh Hoàng (Khách lẻ)',
+                    custPhone: '0933112233',
+                    paymentMethod: 'Tiền mặt',
+                    items: [
+                        { partId: 'P4', partName: 'Cục sạc xe điện thông minh 60V-30Ah tự ngắt', qty: 2, price: 320000 }
+                    ],
+                    partName: 'Cục sạc xe điện thông minh 60V-30Ah tự ngắt',
+                    qty: -2,
+                    price: 320000,
+                    total: 640000,
+                    note: 'Bán lẻ 2 cục sạc 60V'
+                }
+            ];
+
+            saveToStorage();
+        }
+
+        // ==================== 2. NAVIGATION & UI HELPERS ====================
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById('tab-' + tabId).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.className = 'nav-btn w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all bg-emerald-600 text-white shadow-md shadow-emerald-600/20';
+                } else {
+                    btn.className = 'nav-btn w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white';
+                }
+            });
+
+            const titles = {
+                dashboard: 'Tổng quan hoạt động',
+                repairs: 'Quản lý Phiếu Sửa Chữa',
+                inventory: 'Kho Phụ Tùng & Nhập Xuất',
+                finance: 'Sổ Quỹ Thu - Chi',
+                settings: 'Cài đặt Cửa hàng & Sao lưu'
+            };
+            document.getElementById('page-title').textContent = titles[tabId] || 'EV Care Pro';
+
+            const sidebar = document.getElementById('sidebar');
+            if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+                toggleSidebar();
+            }
+
+            if (tabId === 'dashboard') renderDashboard();
+            if (tabId === 'repairs') renderRepairs();
+            if (tabId === 'inventory') renderInventory();
+            if (tabId === 'finance') renderFinance();
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            sidebar.classList.toggle('-translate-x-full');
+            backdrop.classList.toggle('hidden');
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function formatMoney(num) {
+            return (Number(num) || 0).toLocaleString('vi-VN') + ' ₫';
+        }
+
+        function getTodayStr() {
+            const d = new Date();
+            const offset = d.getTimezoneOffset() * 60000;
+            return new Date(d.getTime() - offset).toISOString().split('T')[0];
+        }
+
+        function getNowDateTimeLocal() {
+            const d = new Date();
+            const offset = d.getTimezoneOffset() * 60000;
+            return new Date(d.getTime() - offset).toISOString().slice(0, 16);
+        }
+
+        function formatDisplayTimestamp(dtLocal) {
+            if (!dtLocal) return getTodayStr() + ' ' + new Date().toTimeString().slice(0, 5);
+            return dtLocal.replace('T', ' ');
+        }
+
+        function toDateTimeLocalValue(tsStr) {
+            if (!tsStr) return getNowDateTimeLocal();
+            return tsStr.trim().replace(' ', 'T').slice(0, 16);
+        }
+
+        function getOffsetDateStr(days) {
+            const d = new Date();
+            d.setDate(d.getDate() + days);
+            const offset = d.getTimezoneOffset() * 60000;
+            return new Date(d.getTime() - offset).toISOString().split('T')[0];
+        }
+
+        function formatDateVN(dateStr) {
+            if (!dateStr) return '';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bg = type === 'error' ? 'bg-rose-600' : (type === 'warning' ? 'bg-amber-600' : 'bg-slate-900');
+            const icon = type === 'error' ? 'fa-circle-xmark' : (type === 'warning' ? 'fa-triangle-exclamation' : 'fa-circle-check text-emerald-400');
+
+            toast.className = `${bg} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 transform transition-all duration-300 translate-x-full pointer-events-auto`;
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => toast.classList.remove('translate-x-full'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-x-full');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function customConfirm(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+
+            okBtn.onclick = () => { cleanup(); onConfirm(); };
+            cancelBtn.onclick = cleanup;
+        }
+
+        function updateBadges() {
+            const activeRepairs = appData.repairs.filter(r => r.status === 'Chờ kiểm tra' || r.status === 'Đang sửa').length;
+            document.getElementById('badge-active-repairs').textContent = activeRepairs;
+
+            const lowStockCount = appData.parts.filter(p => p.stock <= p.minStock).length;
+            const lowBadge = document.getElementById('badge-low-stock');
+            if (lowStockCount > 0) {
+                lowBadge.textContent = lowStockCount;
+                lowBadge.classList.remove('hidden');
+            } else {
+                lowBadge.classList.add('hidden');
+            }
+        }
+
+        function renderAll() {
+            updateBadges();
+            renderDashboard();
+            renderRepairs();
+            renderInventory();
+            renderStockLogs();
+            renderFinance();
+        }
+
+        // ==================== 3. DASHBOARD LOGIC ====================
+        function renderDashboard() {
+            const period = document.getElementById('dash-period').value;
+            const today = getTodayStr();
+            const currentMonth = today.slice(0, 7);
+
+            const filterByPeriod = (dateStr) => {
+                if (!dateStr) return false;
+                if (period === 'today') return dateStr === today;
+                if (period === 'month') return dateStr.startsWith(currentMonth);
+                return true;
+            };
+
+            const filteredTx = appData.transactions.filter(t => filterByPeriod(t.date));
+            const totalRev = filteredTx.filter(t => t.type === 'IN').reduce((s, t) => s + Number(t.amount), 0);
+            const totalExp = filteredTx.filter(t => t.type === 'OUT').reduce((s, t) => s + Number(t.amount), 0);
+
+            document.getElementById('kpi-revenue').textContent = formatMoney(totalRev);
+            document.getElementById('kpi-expense').textContent = formatMoney(totalExp);
+            document.getElementById('kpi-profit').textContent = formatMoney(totalRev - totalExp);
+
+            const activeCars = appData.repairs.filter(r => r.status === 'Chờ kiểm tra' || r.status === 'Đang sửa').length;
+            const doneCars = appData.repairs.filter(r => (r.status === 'Hoàn thành' || r.status === 'Đã giao xe') && filterByPeriod(r.date)).length;
+            document.getElementById('kpi-cars-active').textContent = activeCars;
+            document.getElementById('kpi-cars-done').textContent = doneCars;
+
+            // Low Stock List
+            const lowParts = appData.parts.filter(p => p.stock <= p.minStock);
+            const lowListEl = document.getElementById('dash-low-stock-list');
+            if (lowParts.length === 0) {
+                lowListEl.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs"><i class="fa-solid fa-circle-check text-emerald-500 text-2xl mb-2 block"></i>Tồn kho phụ tùng đang ở mức an toàn!</div>`;
+            } else {
+                lowListEl.innerHTML = lowParts.map(p => `
+                    <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-100 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-slate-800 truncate">${p.name}</p>
+                            <p class="text-[11px] text-slate-500">Mã: ${p.sku} • Tối thiểu: ${p.minStock}</p>
+                        </div>
+                        <button onclick="openStockInForPart('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0 transition" title="Bấm để nhập thêm hàng">
+                            Còn ${p.stock} (+Nhập)
+                        </button>
+                    </div>
+                `).join('');
+            }
+
+            // Recent Repairs
+            const recentEl = document.getElementById('dash-recent-repairs');
+            const recentRepairs = [...appData.repairs].slice(0, 5);
+            if (recentRepairs.length === 0) {
+                recentEl.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">Chưa có phiếu sửa chữa nào</td></tr>`;
+            } else {
+                recentEl.innerHTML = recentRepairs.map(r => `
+                    <tr class="hover:bg-slate-50 cursor-pointer" onclick="openRepairModal('${r.id}')">
+                        <td class="py-3 px-4 font-semibold text-emerald-700">${r.id}</td>
+                        <td class="py-3 px-4">
+                            <div class="font-medium text-slate-800">${r.custName}</div>
+                            <div class="text-xs text-slate-400">${r.custPhone}</div>
+                        </td>
+                        <td class="py-3 px-4">
+                            <div class="font-medium">${r.bikeModel}</div>
+                            <div class="text-xs text-slate-500">${r.plate || 'Không biển'}</div>
+                        </td>
+                        <td class="py-3 px-4">${getStatusBadge(r.status)}</td>
+                        <td class="py-3 px-4 text-right font-bold text-slate-800">${formatMoney(r.total)}</td>
+                    </tr>
+                `).join('');
+            }
+
+            renderChart();
+        }
+
+        function openStockInForPart(partId) {
+            openStockInModal();
+            const sel = document.getElementById('sin-part-id');
+            if (sel) {
+                sel.value = partId;
+                onStockInPartChange();
+            }
+        }
+
+        function renderChart() {
+            const ctx = document.getElementById('financeChart');
+            if (!ctx || typeof Chart === 'undefined') return;
+
+            const labels = [];
+            const incomeData = [];
+            const expenseData = [];
+
+            for (let i = 6; i >= 0; i--) {
+                const dStr = getOffsetDateStr(-i);
+                labels.push(dStr.slice(8, 10) + '/' + dStr.slice(5, 7));
+                const dayTx = appData.transactions.filter(t => t.date === dStr);
+                incomeData.push(dayTx.filter(t => t.type === 'IN').reduce((s, t) => s + Number(t.amount), 0));
+                expenseData.push(dayTx.filter(t => t.type === 'OUT').reduce((s, t) => s + Number(t.amount), 0));
+            }
+
+            if (financeChartInstance) {
+                financeChartInstance.destroy();
+            }
+
+            financeChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Doanh thu (Thu)',
+                            data: incomeData,
+                            backgroundColor: '#10b981',
+                            borderRadius: 6,
+                        },
+                        {
+                            label: 'Chi phí (Chi)',
+                            data: expenseData,
+                            backgroundColor: '#f43f5e',
+                            borderRadius: 6,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: (val) => val >= 1000000 ? (val / 1000000) + 'Tr' : (val / 1000) + 'k'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==================== 4. REPAIRS MANAGEMENT ====================
+        function getStatusBadge(status) {
+            const styles = {
+                'Chờ kiểm tra': 'bg-slate-100 text-slate-700 border-slate-200',
+                'Đang sửa': 'bg-amber-100 text-amber-800 border-amber-200',
+                'Hoàn thành': 'bg-blue-100 text-blue-800 border-blue-200',
+                'Đã giao xe': 'bg-emerald-100 text-emerald-800 border-emerald-200'
+            };
+            const cls = styles[status] || styles['Chờ kiểm tra'];
+            return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${cls} inline-block whitespace-nowrap">${status}</span>`;
+        }
+
+        function renderRepairs() {
+            const keyword = document.getElementById('repair-search').value.toLowerCase().trim();
+            const statusFilter = document.getElementById('repair-filter-status').value;
+
+            const filtered = appData.repairs.filter(r => {
+                const matchStatus = statusFilter === 'ALL' || r.status === statusFilter;
+                const matchKey = !keyword ||
+                    r.id.toLowerCase().includes(keyword) ||
+                    r.custName.toLowerCase().includes(keyword) ||
+                    r.custPhone.includes(keyword) ||
+                    (r.plate && r.plate.toLowerCase().includes(keyword)) ||
+                    r.bikeModel.toLowerCase().includes(keyword);
+                return matchStatus && matchKey;
+            });
+
+            const tbody = document.getElementById('repairs-table-body');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">Không tìm thấy phiếu sửa chữa phù hợp</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(r => `
+                <tr class="hover:bg-slate-50/80 transition">
+                    <td class="py-3.5 px-4">
+                        <div class="font-bold text-emerald-700">${r.id}</div>
+                        <div class="text-xs text-slate-400">${formatDateVN(r.date)}</div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <div class="font-semibold text-slate-800">${r.custName}</div>
+                        <div class="text-xs text-slate-500">${r.custPhone}</div>
+                    </td>
+                    <td class="py-3.5 px-4 max-w-xs">
+                        <div class="font-semibold text-slate-800">${r.bikeModel} <span class="text-xs font-normal text-slate-500">${r.plate ? '(' + r.plate + ')' : ''}</span></div>
+                        <div class="text-xs text-slate-500 truncate" title="${r.issue}">${r.issue}</div>
+                    </td>
+                    <td class="py-3.5 px-4 text-slate-600 text-xs font-medium">${r.tech || '---'}</td>
+                    <td class="py-3.5 px-4">
+                        ${getStatusBadge(r.status)}
+                        ${r.paid ? '<div class="text-[11px] text-emerald-600 font-semibold mt-1"><i class="fa-solid fa-check-circle"></i> Đã thu tiền</div>' : '<div class="text-[11px] text-rose-500 mt-1">Chưa thanh toán</div>'}
+                    </td>
+                    <td class="py-3.5 px-4 text-right font-bold text-slate-900">${formatMoney(r.total)}</td>
+                    <td class="py-3.5 px-4 text-center">
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button onclick="openRepairModal('${r.id}')" title="Sửa / Cập nhật phiếu" class="p-2 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 transition">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="printInvoice('${r.id}')" title="In hóa đơn" class="p-2 rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-700 transition">
+                                <i class="fa-solid fa-print"></i>
+                            </button>
+                            <button onclick="deleteRepair('${r.id}')" title="Xóa phiếu" class="p-2 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-600 transition">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openRepairModal(repairId = null) {
+            const form = document.getElementById('repair-form');
+            form.reset();
+            const tbody = document.getElementById('repair-items-body');
+            tbody.innerHTML = '';
+
+            if (repairId) {
+                const r = appData.repairs.find(item => item.id === repairId);
+                if (!r) return;
+                document.getElementById('repair-modal-title').textContent = 'Cập Nhật Phiếu Sửa Chữa: ' + r.id;
+                document.getElementById('rep-id').value = r.id;
+                document.getElementById('rep-cust-name').value = r.custName;
+                document.getElementById('rep-cust-phone').value = r.custPhone;
+                document.getElementById('rep-bike-model').value = r.bikeModel || '';
+                document.getElementById('rep-plate').value = r.plate || '';
+                document.getElementById('rep-tech').value = r.tech || '';
+                document.getElementById('rep-status').value = r.status;
+                document.getElementById('rep-issue').value = r.issue;
+                document.getElementById('rep-paid').checked = !!r.paid;
+                document.getElementById('rep-payment-method').value = r.paymentMethod || 'Tiền mặt';
+                document.getElementById('rep-discount').value = r.discount || 0;
+
+                (r.items || []).forEach(item => addRepairItemRow(item.type, item));
+            } else {
+                document.getElementById('repair-modal-title').textContent = 'Tạo Phiếu Tiếp Nhận & Sửa Chữa Mới';
+                document.getElementById('rep-id').value = '';
+                document.getElementById('rep-bike-model').value = '';
+                document.getElementById('rep-discount').value = 0;
+                addRepairItemRow('labor', { name: 'Công kiểm tra & sửa chữa', qty: 1, price: 50000 });
+            }
+
+            recalcRepairTotal();
+            openModal('repair-modal');
+        }
+
+        function addRepairItemRow(type, data = null) {
+            const tbody = document.getElementById('repair-items-body');
+            const tr = document.createElement('tr');
+            tr.dataset.type = type;
+
+            if (type === 'part') {
+                const optionsHtml = appData.parts.map(p =>
+                    `<option value="${p.id}" data-price="${p.price}" data-name="${p.name}" ${data && data.partId === p.id ? 'selected' : ''}>
+                        [${p.sku}] ${p.name} (Tồn: ${p.stock}) - ${formatMoney(p.price)}
+                    </option>`
+                ).join('');
+
+                const defaultPart = data ? appData.parts.find(p => p.id === data.partId) : appData.parts[0];
+                const initPrice = data ? data.price : (defaultPart ? defaultPart.price : 0);
+                const initQty = data ? data.qty : 1;
+
+                tr.innerHTML = `
+                    <td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[11px] font-semibold">Phụ tùng</span></td>
+                    <td class="py-2 px-3">
+                        <select onchange="onRepairPartSelect(this)" class="rep-item-part w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white">
+                            ${optionsHtml || '<option value="">Kho chưa có phụ tùng</option>'}
+                        </select>
+                    </td>
+                    <td class="py-2 px-3"><input type="number" min="1" value="${initQty}" oninput="recalcRepairTotal()" class="rep-item-qty w-full px-2 py-1 border border-slate-200 rounded-lg text-center text-xs"></td>
+                    <td class="py-2 px-3"><input type="number" min="0" step="1000" value="${initPrice}" oninput="recalcRepairTotal()" class="rep-item-price w-full px-2 py-1 border border-slate-200 rounded-lg text-right text-xs"></td>
+                    <td class="py-2 px-3 text-right font-semibold text-slate-800 rep-item-sub">${formatMoney(initQty * initPrice)}</td>
+                    <td class="py-2 px-3 text-center"><button type="button" onclick="this.closest('tr').remove(); recalcRepairTotal();" class="text-rose-500 hover:text-rose-700"><i class="fa-solid fa-xmark"></i></button></td>
+                `;
+            } else {
+                const initName = data ? data.name : '';
+                const initQty = data ? data.qty : 1;
+                const initPrice = data ? data.price : 100000;
+
+                tr.innerHTML = `
+                    <td class="py-2 px-3"><span class="px-2 py-0.5 rounded bg-blue-100 text-blue-700 text-[11px] font-semibold">Công thợ</span></td>
+                    <td class="py-2 px-3"><input type="text" required value="${initName}" placeholder="Nhập tên dịch vụ / tiền công..." class="rep-item-name w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs"></td>
+                    <td class="py-2 px-3"><input type="number" min="1" value="${initQty}" oninput="recalcRepairTotal()" class="rep-item-qty w-full px-2 py-1 border border-slate-200 rounded-lg text-center text-xs"></td>
+                    <td class="py-2 px-3"><input type="number" min="0" step="1000" value="${initPrice}" oninput="recalcRepairTotal()" class="rep-item-price w-full px-2 py-1 border border-slate-200 rounded-lg text-right text-xs"></td>
+                    <td class="py-2 px-3 text-right font-semibold text-slate-800 rep-item-sub">${formatMoney(initQty * initPrice)}</td>
+                    <td class="py-2 px-3 text-center"><button type="button" onclick="this.closest('tr').remove(); recalcRepairTotal();" class="text-rose-500 hover:text-rose-700"><i class="fa-solid fa-xmark"></i></button></td>
+                `;
+            }
+            tbody.appendChild(tr);
+            recalcRepairTotal();
+        }
+
+        function onRepairPartSelect(selectEl) {
+            const opt = selectEl.options[selectEl.selectedIndex];
+            const price = opt ? Number(opt.dataset.price || 0) : 0;
+            const tr = selectEl.closest('tr');
+            tr.querySelector('.rep-item-price').value = price;
+            recalcRepairTotal();
+        }
+
+        function recalcRepairTotal() {
+            let subtotal = 0;
+            document.querySelectorAll('#repair-items-body tr').forEach(tr => {
+                const qty = Number(tr.querySelector('.rep-item-qty').value) || 0;
+                const price = Number(tr.querySelector('.rep-item-price').value) || 0;
+                const rowTotal = qty * price;
+                tr.querySelector('.rep-item-sub').textContent = formatMoney(rowTotal);
+                subtotal += rowTotal;
+            });
+
+            const discount = Number(document.getElementById('rep-discount').value) || 0;
+            const grandTotal = Math.max(0, subtotal - discount);
+
+            document.getElementById('rep-subtotal').textContent = formatMoney(subtotal);
+            document.getElementById('rep-grand-total').textContent = formatMoney(grandTotal);
+            return grandTotal;
+        }
+
+        function saveRepair(e) {
+            e.preventDefault();
+            const existingId = document.getElementById('rep-id').value;
+            const existingRepair = existingId ? appData.repairs.find(r => r.id === existingId) : null;
+
+            const items = [];
+            document.querySelectorAll('#repair-items-body tr').forEach(tr => {
+                const type = tr.dataset.type;
+                const qty = Number(tr.querySelector('.rep-item-qty').value) || 1;
+                const price = Number(tr.querySelector('.rep-item-price').value) || 0;
+
+                if (type === 'part') {
+                    const sel = tr.querySelector('.rep-item-part');
+                    const partId = sel.value;
+                    const partObj = appData.parts.find(p => p.id === partId);
+                    if (partObj) {
+                        items.push({ type: 'part', partId, name: partObj.name, qty, price });
+                    }
+                } else {
+                    const name = tr.querySelector('.rep-item-name').value.trim() || 'Công sửa chữa';
+                    items.push({ type: 'labor', partId: '', name, qty, price });
+                }
+            });
+
+            const status = document.getElementById('rep-status').value;
+            const paid = document.getElementById('rep-paid').checked;
+            const paymentMethod = document.getElementById('rep-payment-method').value;
+            const discount = Number(document.getElementById('rep-discount').value) || 0;
+            const total = recalcRepairTotal();
+            const custName = document.getElementById('rep-cust-name').value.trim();
+            const plate = document.getElementById('rep-plate').value.trim().toUpperCase();
+
+            const repairObj = {
+                id: existingId || ('SC-' + Date.now().toString().slice(-6)),
+                date: existingRepair ? existingRepair.date : getTodayStr(),
+                custName,
+                custPhone: document.getElementById('rep-cust-phone').value.trim(),
+                bikeModel: document.getElementById('rep-bike-model').value.trim(),
+                plate,
+                tech: document.getElementById('rep-tech').value.trim(),
+                issue: document.getElementById('rep-issue').value.trim(),
+                status,
+                paid,
+                paymentMethod,
+                stockDeducted: existingRepair ? existingRepair.stockDeducted : false,
+                incomeRecorded: existingRepair ? existingRepair.incomeRecorded : false,
+                discount,
+                items,
+                total
+            };
+
+            // Tự động trừ tồn kho phụ tùng khi hoàn thành / giao xe / thanh toán (chỉ trừ 1 lần)
+            const shouldDeductStock = (status === 'Hoàn thành' || status === 'Đã giao xe' || paid) && !repairObj.stockDeducted;
+            if (shouldDeductStock) {
+                items.filter(i => i.type === 'part').forEach(item => {
+                    const part = appData.parts.find(p => p.id === item.partId);
+                    if (part) {
+                        part.stock = Math.max(0, part.stock - item.qty);
+                        appData.stockLogs.unshift({
+                            id: 'LOG-' + Date.now().toString().slice(-5) + Math.random().toString(36).slice(2, 4).toUpperCase(),
+                            timestamp: getTodayStr() + ' ' + new Date().toTimeString().slice(0, 5),
+                            type: 'SỬA CHỮA',
+                            refId: repairObj.id,
+                            partId: part.id,
+                            partName: part.name,
+                            qty: -item.qty,
+                            price: item.price,
+                            total: item.qty * item.price,
+                            note: `Xuất cho phiếu ${repairObj.id} (${custName})`
+                        });
+                    }
+                });
+                repairObj.stockDeducted = true;
+            }
+
+            // Tự động ghi nhận Phiếu Thu vào Sổ Quỹ khi tick "Đã thanh toán" (chỉ ghi 1 lần)
+            if (paid && !repairObj.incomeRecorded && total > 0) {
+                appData.transactions.unshift({
+                    id: 'PT-' + Date.now().toString().slice(-6),
+                    date: getTodayStr(),
+                    type: 'IN',
+                    category: 'Thu sửa chữa xe',
+                    amount: total,
+                    method: paymentMethod,
+                    note: `Thanh toán phiếu ${repairObj.id} - ${custName} (${plate || repairObj.bikeModel})`
+                });
+                repairObj.incomeRecorded = true;
+            }
+
+            if (existingRepair) {
+                const idx = appData.repairs.findIndex(r => r.id === existingId);
+                appData.repairs[idx] = repairObj;
+                showToast('Đã cập nhật phiếu sửa chữa ' + repairObj.id);
+            } else {
+                appData.repairs.unshift(repairObj);
+                showToast('Đã tạo phiếu sửa chữa ' + repairObj.id);
+            }
+
+            saveToStorage();
+            closeModal('repair-modal');
+            renderAll();
+        }
+
+        function deleteRepair(id) {
+            customConfirm('Xóa phiếu sửa chữa', `Bạn có chắc muốn xóa phiếu ${id}?`, () => {
+                appData.repairs = appData.repairs.filter(r => r.id !== id);
+                saveToStorage();
+                renderAll();
+                showToast('Đã xóa phiếu sửa chữa');
+            });
+        }
+
+        function printInvoice(id) {
+            const r = appData.repairs.find(item => item.id === id);
+            if (!r) return;
+
+            const s = appData.settings;
+            const subtotal = (r.items || []).reduce((sum, i) => sum + (i.qty * i.price), 0);
+
+            const rowsHtml = (r.items || []).map((item, idx) => `
+                <tr class="border-b border-slate-200">
+                    <td class="py-2 text-center">${idx + 1}</td>
+                    <td class="py-2 font-medium">${item.name}</td>
+                    <td class="py-2 text-center">${item.qty}</td>
+                    <td class="py-2 text-right">${formatMoney(item.price)}</td>
+                    <td class="py-2 text-right font-semibold">${formatMoney(item.qty * item.price)}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('print-area').innerHTML = `
+                <div class="border-b-2 border-slate-800 pb-4 mb-4 flex justify-between items-start">
+                    <div>
+                        <h2 class="text-lg font-bold uppercase text-slate-900">${s.shopName}</h2>
+                        <p class="text-xs text-slate-600 mt-1">ĐC: ${s.shopAddress}</p>
+                        <p class="text-xs text-slate-600">Hotline: <strong>${s.shopPhone}</strong></p>
+                    </div>
+                    <div class="text-right">
+                        <h3 class="text-base font-bold uppercase text-emerald-700">PHIẾU SỬA CHỮA</h3>
+                        <p class="text-xs font-semibold">Mã: ${r.id}</p>
+                        <p class="text-xs text-slate-500">Ngày: ${formatDateVN(r.date)}</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-lg mb-4 border border-slate-200">
+                    <div><span class="text-slate-500">Khách hàng:</span> <strong>${r.custName}</strong></div>
+                    <div><span class="text-slate-500">Điện thoại:</span> <strong>${r.custPhone}</strong></div>
+                    <div><span class="text-slate-500">Dòng xe:</span> <strong>${r.bikeModel}</strong></div>
+                    <div><span class="text-slate-500">Biển số:</span> <strong>${r.plate || '---'}</strong></div>
+                    <div class="col-span-2"><span class="text-slate-500">Tình trạng / Yêu cầu:</span> ${r.issue}</div>
+                </div>
+
+                <table class="w-full text-xs border-collapse mb-4">
+                    <thead>
+                        <tr class="bg-slate-800 text-white">
+                            <th class="py-2 px-2 text-center w-10">STT</th>
+                            <th class="py-2 px-2 text-left">Hạng mục phụ tùng / Dịch vụ</th>
+                            <th class="py-2 px-2 text-center w-12">SL</th>
+                            <th class="py-2 px-2 text-right w-24">Đơn giá</th>
+                            <th class="py-2 px-2 text-right w-28">Thành tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>
+
+                <div class="flex justify-end mb-6">
+                    <div class="w-64 space-y-1 text-xs">
+                        <div class="flex justify-between"><span>Tạm tính:</span><span>${formatMoney(subtotal)}</span></div>
+                        ${r.discount > 0 ? `<div class="flex justify-between text-rose-600"><span>Giảm giá:</span><span>-${formatMoney(r.discount)}</span></div>` : ''}
+                        <div class="flex justify-between text-sm font-bold border-t border-slate-800 pt-1.5">
+                            <span>TỔNG CỘNG:</span>
+                            <span>${formatMoney(r.total)}</span>
+                        </div>
+                        <div class="text-right text-[11px] italic text-slate-500">
+                            (${r.paid ? 'Đã thanh toán - ' + r.paymentMethod : 'Chưa thanh toán'})
+                        </div>
+                    </div>
+                </div>
+
+                ${s.shopBank ? `<div class="text-xs bg-slate-50 p-2.5 rounded border border-dashed border-slate-300 mb-4"><strong>Thông tin chuyển khoản:</strong> ${s.shopBank}</div>` : ''}
+
+                <div class="grid grid-cols-2 text-center text-xs pt-2 mb-6">
+                    <div>
+                        <p class="font-bold">KHÁCH HÀNG</p>
+                        <p class="text-[11px] text-slate-400 italic">(Ký & ghi rõ họ tên)</p>
+                    </div>
+                    <div>
+                        <p class="font-bold">ĐẠI DIỆN CỬA HÀNG</p>
+                        <p class="text-[11px] text-slate-400 italic">(Ký & ghi rõ họ tên)</p>
+                    </div>
+                </div>
+
+                <p class="text-center text-xs italic text-slate-600 border-t border-slate-200 pt-3">${s.shopFooter}</p>
+            `;
+
+            openModal('invoice-modal');
+        }
+
+        // ==================== 5. INVENTORY MANAGEMENT ====================
+        function switchInvSubTab(sub) {
+            const partsView = document.getElementById('inv-subtab-parts');
+            const logsView = document.getElementById('inv-subtab-logs');
+            const btnParts = document.getElementById('subtab-btn-parts');
+            const btnLogs = document.getElementById('subtab-btn-logs');
+
+            if (sub === 'parts') {
+                partsView.classList.remove('hidden');
+                logsView.classList.add('hidden');
+                btnParts.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition';
+                btnLogs.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+            } else {
+                partsView.classList.add('hidden');
+                logsView.classList.remove('hidden');
+                btnLogs.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold bg-white text-slate-900 shadow-sm transition';
+                btnParts.className = 'px-4 py-1.5 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+                renderStockLogs();
+            }
+        }
+
+        function renderInventory() {
+            const keyword = document.getElementById('part-search').value.toLowerCase().trim();
+            const onlyLow = document.getElementById('filter-low-stock').checked;
+
+            const totalValue = appData.parts.reduce((sum, p) => sum + (p.stock * p.cost), 0);
+            document.getElementById('total-stock-value').textContent = formatMoney(totalValue);
+
+            const filtered = appData.parts.filter(p => {
+                const matchKey = !keyword || p.sku.toLowerCase().includes(keyword) || p.name.toLowerCase().includes(keyword);
+                const matchLow = !onlyLow || p.stock <= p.minStock;
+                return matchKey && matchLow;
+            });
+
+            const tbody = document.getElementById('parts-table-body');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">Không có phụ tùng nào khớp điều kiện</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(p => {
+                const isLow = p.stock <= p.minStock;
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3.5 px-4 font-mono text-xs font-bold text-slate-600">${p.sku}</td>
+                        <td class="py-3.5 px-4 font-semibold text-slate-800">${p.name}</td>
+                        <td class="py-3.5 px-4 text-slate-500">${p.unit}</td>
+                        <td class="py-3.5 px-4 text-right text-slate-600">${formatMoney(p.cost)}</td>
+                        <td class="py-3.5 px-4 text-right font-semibold text-emerald-700">${formatMoney(p.price)}</td>
+                        <td class="py-3.5 px-4 text-center">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${isLow ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                                ${p.stock} ${isLow ? '⚠️' : ''}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            <div class="flex items-center justify-center gap-1.5">
+                                <button onclick="openPartModal('${p.id}')" title="Sửa thông tin" class="p-2 rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-700"><i class="fa-solid fa-pen"></i></button>
+                                <button onclick="deletePart('${p.id}')" title="Xóa mã hàng" class="p-2 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openPartModal(partId = null) {
+            const form = document.getElementById('part-form');
+            form.reset();
+
+            if (partId) {
+                const p = appData.parts.find(item => item.id === partId);
+                if (!p) return;
+                document.getElementById('part-modal-title').textContent = 'Sửa Thông Tin Phụ Tùng';
+                document.getElementById('part-id').value = p.id;
+                document.getElementById('part-sku').value = p.sku;
+                document.getElementById('part-unit').value = p.unit;
+                document.getElementById('part-name').value = p.name;
+                document.getElementById('part-cost').value = p.cost;
+                document.getElementById('part-price').value = p.price;
+                document.getElementById('part-stock').value = p.stock;
+                document.getElementById('part-min-stock').value = p.minStock;
+            } else {
+                document.getElementById('part-modal-title').textContent = 'Thêm Phụ Tùng Mới';
+                document.getElementById('part-id').value = '';
+                document.getElementById('part-unit').value = 'Cái';
+                document.getElementById('part-stock').value = 0;
+                document.getElementById('part-min-stock').value = 3;
+            }
+
+            openModal('part-modal');
+        }
+
+        function savePart(e) {
+            e.preventDefault();
+            const existingId = document.getElementById('part-id').value;
+            const partObj = {
+                id: existingId || ('P-' + Date.now().toString().slice(-6)),
+                sku: document.getElementById('part-sku').value.trim().toUpperCase(),
+                unit: document.getElementById('part-unit').value.trim(),
+                name: document.getElementById('part-name').value.trim(),
+                cost: Number(document.getElementById('part-cost').value) || 0,
+                price: Number(document.getElementById('part-price').value) || 0,
+                stock: Number(document.getElementById('part-stock').value) || 0,
+                minStock: Number(document.getElementById('part-min-stock').value) || 0
+            };
+
+            if (existingId) {
+                const idx = appData.parts.findIndex(p => p.id === existingId);
+                if (idx !== -1) appData.parts[idx] = partObj;
+                showToast('Đã cập nhật thông tin phụ tùng');
+            } else {
+                appData.parts.unshift(partObj);
+                showToast('Đã thêm phụ tùng mới vào danh mục');
+            }
+
+            saveToStorage();
+            closeModal('part-modal');
+            renderAll();
+        }
+
+        function deletePart(id) {
+            const p = appData.parts.find(item => item.id === id);
+            if (!p) return;
+            customConfirm('Xóa phụ tùng', `Bạn có chắc muốn xóa mã "${p.sku} - ${p.name}" khỏi danh mục kho?`, () => {
+                appData.parts = appData.parts.filter(item => item.id !== id);
+                saveToStorage();
+                renderAll();
+                showToast('Đã xóa phụ tùng');
+            });
+        }
+
+        function renderStockLogs() {
+            const tbody = document.getElementById('stock-logs-table-body');
+            if (!tbody) return;
+
+            const keyword = (document.getElementById('log-search')?.value || '').toLowerCase().trim();
+            const typeFilter = document.getElementById('log-filter-type')?.value || 'ALL';
+
+            const filtered = appData.stockLogs.filter(log => {
+                const matchType = typeFilter === 'ALL' || log.type === typeFilter;
+                const matchKey = !keyword ||
+                    log.id.toLowerCase().includes(keyword) ||
+                    (log.partName && log.partName.toLowerCase().includes(keyword)) ||
+                    (log.custName && log.custName.toLowerCase().includes(keyword)) ||
+                    (log.note && log.note.toLowerCase().includes(keyword)) ||
+                    (log.items && log.items.some(i => i.partName.toLowerCase().includes(keyword)));
+                return matchType && matchKey;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">Không có lịch sử biến động kho phù hợp</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(log => {
+                const isPlus = log.qty > 0;
+                const isRetail = log.type === 'BÁN LẺ';
+                const isStockIn = log.type === 'NHẬP KHO';
+
+                let badge = `<span class="px-2 py-0.5 rounded bg-blue-100 text-blue-700 text-xs font-semibold">${log.type}</span>`;
+                if (isStockIn) badge = '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-xs font-semibold">NHẬP KHO</span>';
+                if (isRetail) badge = '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-xs font-semibold">BÁN LẺ</span>';
+
+                let itemsSummary = `<div class="font-medium text-slate-800">${log.partName}</div>`;
+                if (log.items && log.items.length > 1) {
+                    itemsSummary = log.items.map(it => `<div class="text-xs text-slate-700">• ${it.partName} <span class="font-semibold">(x${it.qty})</span></div>`).join('');
+                }
+
+                const totalAmount = log.total !== undefined ? log.total : Math.abs(log.qty) * (log.price || 0);
+                const custOrNote = [
+                    log.custName ? `<strong class="text-slate-700">${log.custName}</strong>${log.custPhone ? ' (' + log.custPhone + ')' : ''}` : '',
+                    log.note || ''
+                ].filter(Boolean).join(' - ');
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3 px-4">
+                            <div class="font-mono text-xs font-bold text-slate-700">${log.id}</div>
+                            <div class="text-[11px] text-slate-400">${log.timestamp}</div>
+                        </td>
+                        <td class="py-3 px-4">${badge}</td>
+                        <td class="py-3 px-4 max-w-xs">${itemsSummary}</td>
+                        <td class="py-3 px-4 text-center font-bold ${isPlus ? 'text-emerald-600' : 'text-rose-600'}">${isPlus ? '+' + log.qty : log.qty}</td>
+                        <td class="py-3 px-4 text-right font-semibold text-slate-800">${formatMoney(totalAmount)}</td>
+                        <td class="py-3 px-4 text-xs text-slate-500 max-w-[200px] truncate" title="${custOrNote.replace(/<[^>]*>/g, '')}">${custOrNote || '---'}</td>
+                        <td class="py-3 px-4 text-center">
+                            <div class="flex items-center justify-center gap-1.5">
+                                ${isRetail ? `
+                                    <button onclick="printRetailInvoice('${log.id}')" title="In hóa đơn bán lẻ" class="p-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-700 transition">
+                                        <i class="fa-solid fa-print"></i>
+                                    </button>
+                                ` : ''}
+                                <button onclick="editStockLog('${log.id}')" title="Sửa giao dịch" class="p-1.5 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 transition">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <button onclick="deleteStockLog('${log.id}')" title="Xóa & Hoàn tồn kho" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-600 transition">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ==================== NHẬP KHO (THÊM MỚI & CHỈNH SỬA) ====================
+        function openStockInModal(editLog = null) {
+            if (appData.parts.length === 0) {
+                showToast('Vui lòng thêm mã phụ tùng trước khi nhập kho!', 'warning');
+                return;
+            }
+            const sel = document.getElementById('sin-part-id');
+            sel.innerHTML = appData.parts.map(p => `<option value="${p.id}">[${p.sku}] ${p.name} (Tồn: ${p.stock})</option>`).join('');
+
+            if (editLog) {
+                document.getElementById('sin-modal-title').innerHTML = `<i class="fa-solid fa-pen-to-square mr-2"></i>Sửa Phiếu Nhập Kho (${editLog.id})`;
+                document.getElementById('sin-log-id').value = editLog.id;
+                if (editLog.partId) sel.value = editLog.partId;
+                document.getElementById('sin-qty').value = Math.abs(editLog.qty);
+                document.getElementById('sin-cost').value = editLog.price;
+                document.getElementById('sin-datetime').value = toDateTimeLocalValue(editLog.timestamp);
+                document.getElementById('sin-note').value = editLog.note || '';
+
+                const linkedTx = editLog.txId ? appData.transactions.find(t => t.id === editLog.txId) : null;
+                document.getElementById('sin-create-expense').checked = !!linkedTx;
+                if (linkedTx) document.getElementById('sin-method').value = linkedTx.method;
+                updateStockInTotal();
+            } else {
+                document.getElementById('sin-modal-title').innerHTML = `<i class="fa-solid fa-arrow-down-to-bracket mr-2"></i>Phiếu Nhập Kho Phụ Tùng`;
+                document.getElementById('sin-log-id').value = '';
+                document.getElementById('sin-qty').value = 1;
+                document.getElementById('sin-datetime').value = getNowDateTimeLocal();
+                document.getElementById('sin-note').value = '';
+                document.getElementById('sin-create-expense').checked = true;
+                onStockInPartChange();
+            }
+            openModal('stock-in-modal');
+        }
+
+        function onStockInPartChange() {
+            const p = appData.parts.find(item => item.id === document.getElementById('sin-part-id').value);
+            if (p) {
+                document.getElementById('sin-cost').value = p.cost;
+                updateStockInTotal();
+            }
+        }
+
+        function updateStockInTotal() {
+            const qty = Number(document.getElementById('sin-qty').value) || 0;
+            const cost = Number(document.getElementById('sin-cost').value) || 0;
+            document.getElementById('sin-total-display').textContent = formatMoney(qty * cost);
+        }
+
+        function processStockIn(e) {
+            e.preventDefault();
+            const editLogId = document.getElementById('sin-log-id').value;
+            const partId = document.getElementById('sin-part-id').value;
+            const qty = Number(document.getElementById('sin-qty').value) || 0;
+            const cost = Number(document.getElementById('sin-cost').value) || 0;
+            const dtVal = document.getElementById('sin-datetime').value;
+            const timestamp = formatDisplayTimestamp(dtVal);
+            const txDate = timestamp.slice(0, 10);
+            const note = document.getElementById('sin-note').value.trim();
+            const syncExpense = document.getElementById('sin-create-expense').checked;
+            const method = document.getElementById('sin-method').value;
+
+            const part = appData.parts.find(p => p.id === partId);
+            if (!part || qty <= 0) return;
+
+            const total = qty * cost;
+
+            if (editLogId) {
+                const logIdx = appData.stockLogs.findIndex(l => l.id === editLogId);
+                if (logIdx === -1) return;
+                const oldLog = appData.stockLogs[logIdx];
+
+                const oldPart = oldLog.partId ? appData.parts.find(p => p.id === oldLog.partId) : appData.parts.find(p => p.name === oldLog.partName);
+                if (oldPart) {
+                    oldPart.stock = Math.max(0, oldPart.stock - Math.abs(oldLog.qty));
+                }
+
+                part.stock += qty;
+                part.cost = cost;
+
+                let txId = oldLog.txId || null;
+                if (syncExpense && total > 0) {
+                    const txNote = `Nhập ${qty} ${part.unit} ${part.name}${note ? ' (' + note + ')' : ''}`;
+                    const existingTx = txId ? appData.transactions.find(t => t.id === txId) : null;
+                    if (existingTx) {
+                        existingTx.date = txDate;
+                        existingTx.amount = total;
+                        existingTx.method = method;
+                        existingTx.note = txNote;
+                    } else {
+                        txId = 'PC-' + Date.now().toString().slice(-6);
+                        appData.transactions.unshift({
+                            id: txId,
+                            date: txDate,
+                            type: 'OUT',
+                            category: 'Nhập phụ tùng kho',
+                            amount: total,
+                            method,
+                            note: txNote
+                        });
+                    }
+                } else if (!syncExpense && txId) {
+                    appData.transactions = appData.transactions.filter(t => t.id !== txId);
+                    txId = null;
+                }
+
+                appData.stockLogs[logIdx] = {
+                    ...oldLog,
+                    timestamp,
+                    partId: part.id,
+                    partName: part.name,
+                    qty: qty,
+                    price: cost,
+                    total,
+                    txId,
+                    note: note || 'Nhập hàng vào kho'
+                };
+
+                showToast('Đã cập nhật phiếu nhập kho & đồng bộ sổ quỹ');
+            } else {
+                part.stock += qty;
+                part.cost = cost;
+
+                let txId = null;
+                if (syncExpense && total > 0) {
+                    txId = 'PC-' + Date.now().toString().slice(-6);
+                    appData.transactions.unshift({
+                        id: txId,
+                        date: txDate,
+                        type: 'OUT',
+                        category: 'Nhập phụ tùng kho',
+                        amount: total,
+                        method,
+                        note: `Nhập ${qty} ${part.unit} ${part.name}${note ? ' (' + note + ')' : ''}`
+                    });
+                }
+
+                appData.stockLogs.unshift({
+                    id: 'LOG-' + Date.now().toString().slice(-6),
+                    timestamp,
+                    type: 'NHẬP KHO',
+                    partId: part.id,
+                    partName: part.name,
+                    qty: qty,
+                    price: cost,
+                    total,
+                    txId,
+                    note: note || 'Nhập hàng vào kho'
+                });
+
+                showToast(`Đã nhập +${qty} ${part.name} vào kho`);
+            }
+
+            saveToStorage();
+            closeModal('stock-in-modal');
+            renderAll();
+        }
+
+        // ==================== XUẤT KHO / BÁN LẺ ĐA SẢN PHẨM & IN HÓA ĐƠN ====================
+        function openStockOutModal(editLog = null) {
+            if (appData.parts.length === 0) {
+                showToast('Kho chưa có phụ tùng để xuất!', 'warning');
+                return;
+            }
+            const tbody = document.getElementById('sout-items-body');
+            tbody.innerHTML = '';
+
+            if (editLog) {
+                document.getElementById('sout-modal-title').innerHTML = `<i class="fa-solid fa-pen-to-square mr-2"></i>Sửa Đơn Xuất Bán Lẻ (${editLog.id})`;
+                document.getElementById('sout-log-id').value = editLog.id;
+                document.getElementById('sout-cust-name').value = editLog.custName || '';
+                document.getElementById('sout-cust-phone').value = editLog.custPhone || '';
+                document.getElementById('sout-datetime').value = toDateTimeLocalValue(editLog.timestamp);
+                document.getElementById('sout-note').value = editLog.note || '';
+
+                const linkedTx = editLog.txId ? appData.transactions.find(t => t.id === editLog.txId) : null;
+                document.getElementById('sout-create-income').checked = !!linkedTx;
+                document.getElementById('sout-method').value = editLog.paymentMethod || (linkedTx ? linkedTx.method : 'Tiền mặt');
+
+                const itemsList = (editLog.items && editLog.items.length > 0)
+                    ? editLog.items
+                    : [{ partId: editLog.partId || '', partName: editLog.partName, qty: Math.abs(editLog.qty), price: editLog.price }];
+
+                itemsList.forEach(item => addStockOutRow(item));
+            } else {
+                document.getElementById('sout-modal-title').innerHTML = `<i class="fa-solid fa-cart-shopping mr-2"></i>Xuất Kho / Bán Lẻ Phụ Tùng`;
+                document.getElementById('sout-log-id').value = '';
+                document.getElementById('sout-cust-name').value = '';
+                document.getElementById('sout-cust-phone').value = '';
+                document.getElementById('sout-datetime').value = getNowDateTimeLocal();
+                document.getElementById('sout-note').value = '';
+                document.getElementById('sout-create-income').checked = true;
+                document.getElementById('sout-method').value = 'Tiền mặt';
+                addStockOutRow();
+            }
+
+            recalcStockOutTotal();
+            openModal('stock-out-modal');
+        }
+
+        function addStockOutRow(data = null) {
+            const tbody = document.getElementById('sout-items-body');
+            const tr = document.createElement('tr');
+
+            const selectedPart = data
+                ? (appData.parts.find(p => p.id === data.partId) || appData.parts.find(p => p.name === data.partName) || appData.parts[0])
+                : appData.parts[0];
+
+            const optionsHtml = appData.parts.map(p =>
+                `<option value="${p.id}" data-price="${p.price}" data-stock="${p.stock}" data-unit="${p.unit}" ${selectedPart && selectedPart.id === p.id ? 'selected' : ''}>
+                    [${p.sku}] ${p.name}
+                </option>`
+            ).join('');
+
+            const initStock = selectedPart ? `${selectedPart.stock} ${selectedPart.unit}` : '0';
+            const initQty = data ? data.qty : 1;
+            const initPrice = data ? data.price : (selectedPart ? selectedPart.price : 0);
+
+            tr.innerHTML = `
+                <td class="py-2 px-3">
+                    <select onchange="onStockOutRowPartChange(this)" class="sout-row-part w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white">
+                        ${optionsHtml}
+                    </select>
+                </td>
+                <td class="py-2 px-3 text-center text-xs text-slate-500 sout-row-stock">${initStock}</td>
+                <td class="py-2 px-3"><input type="number" min="1" value="${initQty}" oninput="recalcStockOutTotal()" class="sout-row-qty w-full px-2 py-1 border border-slate-200 rounded-lg text-center text-xs"></td>
+                <td class="py-2 px-3"><input type="number" min="0" step="1000" value="${initPrice}" oninput="recalcStockOutTotal()" class="sout-row-price w-full px-2 py-1 border border-slate-200 rounded-lg text-right text-xs"></td>
+                <td class="py-2 px-3 text-right font-semibold text-slate-800 sout-row-sub">${formatMoney(initQty * initPrice)}</td>
+                <td class="py-2 px-3 text-center">
+                    <button type="button" onclick="removeStockOutRow(this)" class="text-rose-500 hover:text-rose-700"><i class="fa-solid fa-xmark"></i></button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+            recalcStockOutTotal();
+        }
+
+        function removeStockOutRow(btn) {
+            const tbody = document.getElementById('sout-items-body');
+            if (tbody.children.length <= 1) {
+                showToast('Đơn xuất bán phải có ít nhất 1 phụ tùng!', 'warning');
+                return;
+            }
+            btn.closest('tr').remove();
+            recalcStockOutTotal();
+        }
+
+        function onStockOutRowPartChange(selectEl) {
+            const opt = selectEl.options[selectEl.selectedIndex];
+            const tr = selectEl.closest('tr');
+            if (opt) {
+                tr.querySelector('.sout-row-price').value = Number(opt.dataset.price || 0);
+                tr.querySelector('.sout-row-stock').textContent = `${opt.dataset.stock || 0} ${opt.dataset.unit || ''}`;
+            }
+            recalcStockOutTotal();
+        }
+
+        function recalcStockOutTotal() {
+            let grandTotal = 0;
+            document.querySelectorAll('#sout-items-body tr').forEach(tr => {
+                const qty = Number(tr.querySelector('.sout-row-qty').value) || 0;
+                const price = Number(tr.querySelector('.sout-row-price').value) || 0;
+                const sub = qty * price;
+                tr.querySelector('.sout-row-sub').textContent = formatMoney(sub);
+                grandTotal += sub;
+            });
+            document.getElementById('sout-total-display').textContent = formatMoney(grandTotal);
+            return grandTotal;
+        }
+
+        function submitStockOutAndPrint() {
+            const form = document.getElementById('stock-out-form');
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+            processStockOut(null, true);
+        }
+
+        function processStockOut(e, shouldPrint = false) {
+            if (e) e.preventDefault();
+
+            const editLogId = document.getElementById('sout-log-id').value;
+            const custName = document.getElementById('sout-cust-name').value.trim();
+            const custPhone = document.getElementById('sout-cust-phone').value.trim();
+            const dtVal = document.getElementById('sout-datetime').value;
+            const timestamp = formatDisplayTimestamp(dtVal);
+            const txDate = timestamp.slice(0, 10);
+            const note = document.getElementById('sout-note').value.trim();
+            const syncIncome = document.getElementById('sout-create-income').checked;
+            const method = document.getElementById('sout-method').value;
+
+            const items = [];
+            document.querySelectorAll('#sout-items-body tr').forEach(tr => {
+                const partId = tr.querySelector('.sout-row-part').value;
+                const qty = Number(tr.querySelector('.sout-row-qty').value) || 0;
+                const price = Number(tr.querySelector('.sout-row-price').value) || 0;
+                const part = appData.parts.find(p => p.id === partId);
+                if (part && qty > 0) {
+                    items.push({ partId: part.id, partName: part.name, unit: part.unit, qty, price });
+                }
+            });
+
+            if (items.length === 0) {
+                showToast('Vui lòng chọn ít nhất 1 phụ tùng hợp lệ!', 'error');
+                return;
+            }
+
+            const oldLog = editLogId ? appData.stockLogs.find(l => l.id === editLogId) : null;
+            const virtualStockMap = {};
+            appData.parts.forEach(p => virtualStockMap[p.id] = p.stock);
+
+            if (oldLog) {
+                const oldItems = (oldLog.items && oldLog.items.length > 0)
+                    ? oldLog.items
+                    : [{ partId: oldLog.partId, partName: oldLog.partName, qty: Math.abs(oldLog.qty) }];
+                oldItems.forEach(oi => {
+                    const p = oi.partId ? appData.parts.find(x => x.id === oi.partId) : appData.parts.find(x => x.name === oi.partName);
+                    if (p) virtualStockMap[p.id] += Number(oi.qty || 0);
+                });
+            }
+
+            const demandMap = {};
+            items.forEach(it => {
+                demandMap[it.partId] = (demandMap[it.partId] || 0) + it.qty;
+            });
+
+            for (const [pId, reqQty] of Object.entries(demandMap)) {
+                const p = appData.parts.find(x => x.id === pId);
+                if (p && reqQty > (virtualStockMap[pId] || 0)) {
+                    showToast(`Không đủ tồn kho cho "${p.name}"! Khả dụng: ${virtualStockMap[pId] || 0} ${p.unit}`, 'error');
+                    return;
+                }
+            }
+
+            // Hoàn trả tồn kho cũ nếu đang sửa
+            if (oldLog) {
+                const oldItems = (oldLog.items && oldLog.items.length > 0)
+                    ? oldLog.items
+                    : [{ partId: oldLog.partId, partName: oldLog.partName, qty: Math.abs(oldLog.qty) }];
+                oldItems.forEach(oi => {
+                    const p = oi.partId ? appData.parts.find(x => x.id === oi.partId) : appData.parts.find(x => x.name === oi.partName);
+                    if (p) p.stock += Number(oi.qty || 0);
+                });
+            }
+
+            // Trừ tồn kho mới
+            items.forEach(it => {
+                const p = appData.parts.find(x => x.id === it.partId);
+                if (p) p.stock = Math.max(0, p.stock - it.qty);
+            });
+
+            const totalQty = items.reduce((s, it) => s + it.qty, 0);
+            const totalAmount = items.reduce((s, it) => s + (it.qty * it.price), 0);
+            const summaryPartName = items.length === 1
+                ? items[0].partName
+                : `${items[0].partName} (+${items.length - 1} món khác)`;
+
+            const logId = oldLog ? oldLog.id : ('BL-' + Date.now().toString().slice(-6));
+            let txId = oldLog ? (oldLog.txId || null) : null;
+
+            const txNote = `Bán lẻ (${logId})${custName ? ' - Khách: ' + custName : ''}: ${items.map(i => `${i.partName} x${i.qty}`).join(', ')}`;
+
+            if (syncIncome && totalAmount > 0) {
+                const existingTx = txId ? appData.transactions.find(t => t.id === txId) : null;
+                if (existingTx) {
+                    existingTx.date = txDate;
+                    existingTx.amount = totalAmount;
+                    existingTx.method = method;
+                    existingTx.note = txNote;
+                } else {
+                    txId = 'PT-' + Date.now().toString().slice(-6);
+                    appData.transactions.unshift({
+                        id: txId,
+                        date: txDate,
+                        type: 'IN',
+                        category: 'Bán lẻ phụ tùng',
+                        amount: totalAmount,
+                        method,
+                        note: txNote
+                    });
+                }
+            } else if (!syncIncome && txId) {
+                appData.transactions = appData.transactions.filter(t => t.id !== txId);
+                txId = null;
+            }
+
+            const newLogObj = {
+                id: logId,
+                timestamp,
+                type: 'BÁN LẺ',
+                custName,
+                custPhone,
+                paymentMethod: method,
+                items,
+                partId: items[0].partId,
+                partName: summaryPartName,
+                qty: -totalQty,
+                price: items.length === 1 ? items[0].price : Math.round(totalAmount / totalQty),
+                total: totalAmount,
+                txId,
+                note: note || 'Xuất bán lẻ phụ tùng'
+            };
+
+            if (oldLog) {
+                const idx = appData.stockLogs.findIndex(l => l.id === editLogId);
+                appData.stockLogs[idx] = newLogObj;
+                showToast('Đã cập nhật đơn bán lẻ & đồng bộ tồn kho');
+            } else {
+                appData.stockLogs.unshift(newLogObj);
+                showToast(`Đã lập đơn bán lẻ ${logId}`);
+            }
+
+            saveToStorage();
+            closeModal('stock-out-modal');
+            renderAll();
+
+            if (shouldPrint) {
+                printRetailInvoice(logId);
+            }
+        }
+
+        // ==================== SỬA, XÓA LỊCH SỬ KHO & IN HÓA ĐƠN BÁN LẺ ====================
+        function editStockLog(logId) {
+            const log = appData.stockLogs.find(l => l.id === logId);
+            if (!log) return;
+
+            if (log.type === 'NHẬP KHO') {
+                openStockInModal(log);
+            } else if (log.type === 'BÁN LẺ') {
+                openStockOutModal(log);
+            } else if (log.type === 'SỬA CHỮA') {
+                showToast('Giao dịch này thuộc Phiếu sửa chữa. Đang mở phiếu sửa chữa tương ứng...', 'warning');
+                if (log.refId) {
+                    openRepairModal(log.refId);
+                } else {
+                    switchTab('repairs');
+                }
+            }
+        }
+
+        function deleteStockLog(logId) {
+            const log = appData.stockLogs.find(l => l.id === logId);
+            if (!log) return;
+
+            const actionDesc = log.qty > 0
+                ? `Xóa phiếu NHẬP KHO này sẽ TRỪ LẠI ${log.qty} sản phẩm khỏi tồn kho và xóa phiếu Chi liên kết (nếu có).`
+                : `Xóa giao dịch XUẤT KHO này sẽ CỘNG HOÀN LẠI ${Math.abs(log.qty)} sản phẩm vào tồn kho và xóa phiếu Thu liên kết (nếu có).`;
+
+            customConfirm('Xóa lịch sử nhập/xuất kho', `${actionDesc} Bạn chắc chắn muốn tiếp tục?`, () => {
+                // 1. Hoàn trả tồn kho
+                if (log.items && log.items.length > 0) {
+                    log.items.forEach(it => {
+                        const p = it.partId ? appData.parts.find(x => x.id === it.partId) : appData.parts.find(x => x.name === it.partName);
+                        if (p) {
+                            p.stock = Math.max(0, p.stock + Number(it.qty || 0));
+                        }
+                    });
+                } else {
+                    const p = log.partId ? appData.parts.find(x => x.id === log.partId) : appData.parts.find(x => x.name === log.partName);
+                    if (p) {
+                        p.stock = Math.max(0, p.stock - Number(log.qty || 0));
+                    }
+                }
+
+                // 2. Xóa phiếu Thu/Chi liên kết trong Sổ Quỹ (nếu có)
+                if (log.txId) {
+                    appData.transactions = appData.transactions.filter(t => t.id !== log.txId);
+                }
+
+                // 3. Xóa dòng lịch sử
+                appData.stockLogs = appData.stockLogs.filter(l => l.id !== logId);
+
+                saveToStorage();
+                renderAll();
+                showToast('Đã xóa lịch sử kho & đồng bộ lại tồn kho, sổ quỹ');
+            });
+        }
+
+        function printRetailInvoice(logId) {
+            const log = appData.stockLogs.find(l => l.id === logId);
+            if (!log) return;
+
+            const s = appData.settings;
+            const items = (log.items && log.items.length > 0)
+                ? log.items
+                : [{ partName: log.partName, qty: Math.abs(log.qty), price: log.price || 0 }];
+
+            const totalAmount = items.reduce((sum, it) => sum + (it.qty * it.price), 0);
+
+            const rowsHtml = items.map((it, idx) => `
+                <tr class="border-b border-slate-200">
+                    <td class="py-2 text-center">${idx + 1}</td>
+                    <td class="py-2 font-medium">${it.partName}</td>
+                    <td class="py-2 text-center">${it.qty}</td>
+                    <td class="py-2 text-right">${formatMoney(it.price)}</td>
+                    <td class="py-2 text-right font-semibold">${formatMoney(it.qty * it.price)}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('print-area').innerHTML = `
+                <div class="border-b-2 border-slate-800 pb-4 mb-4 flex justify-between items-start">
+                    <div>
+                        <h2 class="text-lg font-bold uppercase text-slate-900">${s.shopName}</h2>
+                        <p class="text-xs text-slate-600 mt-1">ĐC: ${s.shopAddress}</p>
+                        <p class="text-xs text-slate-600">Hotline: <strong>${s.shopPhone}</strong></p>
+                    </div>
+                    <div class="text-right">
+                        <h3 class="text-base font-bold uppercase text-amber-700">HÓA ĐƠN BÁN LẺ PHỤ TÙNG</h3>
+                        <p class="text-xs font-semibold">Mã HĐ: ${log.id}</p>
+                        <p class="text-xs text-slate-500">Ngày: ${log.timestamp}</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-lg mb-4 border border-slate-200">
+                    <div><span class="text-slate-500">Khách hàng:</span> <strong>${log.custName || 'Khách mua lẻ'}</strong></div>
+                    <div><span class="text-slate-500">Điện thoại:</span> <strong>${log.custPhone || '---'}</strong></div>
+                    <div><span class="text-slate-500">Hình thức TT:</span> <strong>${log.paymentMethod || 'Tiền mặt'}</strong></div>
+                    <div><span class="text-slate-500">Ghi chú:</span> ${log.note || '---'}</div>
+                </div>
+
+                <table class="w-full text-xs border-collapse mb-4">
+                    <thead>
+                        <tr class="bg-slate-800 text-white">
+                            <th class="py-2 px-2 text-center w-10">STT</th>
+                            <th class="py-2 px-2 text-left">Tên phụ tùng / Linh kiện</th>
+                            <th class="py-2 px-2 text-center w-12">SL</th>
+                            <th class="py-2 px-2 text-right w-24">Đơn giá</th>
+                            <th class="py-2 px-2 text-right w-28">Thành tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>
+
+                <div class="flex justify-end mb-6">
+                    <div class="w-64 space-y-1 text-xs">
+                        <div class="flex justify-between text-sm font-bold border-t border-slate-800 pt-1.5">
+                            <span>TỔNG THANH TOÁN:</span>
+                            <span class="text-emerald-700">${formatMoney(totalAmount)}</span>
+                        </div>
+                        <div class="text-right text-[11px] italic text-slate-500">
+                            (Đã thanh toán đủ)
+                        </div>
+                    </div>
+                </div>
+
+                ${s.shopBank ? `<div class="text-xs bg-slate-50 p-2.5 rounded border border-dashed border-slate-300 mb-4"><strong>Thông tin chuyển khoản:</strong> ${s.shopBank}</div>` : ''}
+
+                <div class="grid grid-cols-2 text-center text-xs pt-2 mb-6">
+                    <div>
+                        <p class="font-bold">NGƯỜI MUA HÀNG</p>
+                        <p class="text-[11px] text-slate-400 italic">(Ký & ghi rõ họ tên)</p>
+                    </div>
+                    <div>
+                        <p class="font-bold">NGƯỜI BÁN HÀNG</p>
+                        <p class="text-[11px] text-slate-400 italic">(Ký & ghi rõ họ tên)</p>
+                    </div>
+                </div>
+
+                <p class="text-center text-xs italic text-slate-600 border-t border-slate-200 pt-3">${s.shopFooter}</p>
+            `;
+
+            openModal('invoice-modal');
+        }
+
+        // ==================== 6. FINANCE (SỔ QUỸ THU CHI) ====================
+        function renderFinance() {
+            const typeFilter = document.getElementById('fin-filter-type').value;
+            const methodFilter = document.getElementById('fin-filter-method').value;
+            const dateFrom = document.getElementById('fin-date-from').value;
+            const dateTo = document.getElementById('fin-date-to').value;
+
+            const filtered = appData.transactions.filter(t => {
+                const matchType = typeFilter === 'ALL' || t.type === typeFilter;
+                const matchMethod = methodFilter === 'ALL' || t.method === methodFilter;
+                const matchFrom = !dateFrom || t.date >= dateFrom;
+                const matchTo = !dateTo || t.date <= dateTo;
+                return matchType && matchMethod && matchFrom && matchTo;
+            });
+
+            const totalIn = filtered.filter(t => t.type === 'IN').reduce((s, t) => s + Number(t.amount), 0);
+            const totalOut = filtered.filter(t => t.type === 'OUT').reduce((s, t) => s + Number(t.amount), 0);
+
+            const allIn = appData.transactions.filter(t => t.type === 'IN').reduce((s, t) => s + Number(t.amount), 0);
+            const allOut = appData.transactions.filter(t => t.type === 'OUT').reduce((s, t) => s + Number(t.amount), 0);
+
+            document.getElementById('fin-total-in').textContent = formatMoney(totalIn);
+            document.getElementById('fin-total-out').textContent = formatMoney(totalOut);
+            document.getElementById('fin-balance').textContent = formatMoney(allIn - allOut);
+
+            const tbody = document.getElementById('finance-table-body');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400">Không có giao dịch thu chi nào trong khoảng lọc</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(t => {
+                const isIn = t.type === 'IN';
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3.5 px-4">
+                            <div class="font-mono text-xs font-bold text-slate-700">${t.id}</div>
+                            <div class="text-xs text-slate-400">${formatDateVN(t.date)}</div>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${isIn ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                                ${isIn ? '+ Thu' : '- Chi'}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 font-medium text-slate-700 text-xs">${t.category}</td>
+                        <td class="py-3.5 px-4 text-slate-600 text-xs max-w-xs">${t.note}</td>
+                        <td class="py-3.5 px-4 text-xs text-slate-500">${t.method}</td>
+                        <td class="py-3.5 px-4 text-right font-bold ${isIn ? 'text-emerald-600' : 'text-rose-600'}">
+                            ${isIn ? '+' : '-'}${formatMoney(t.amount)}
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            <button onclick="deleteTransaction('${t.id}')" title="Xóa giao dịch" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 transition">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function resetFinanceFilters() {
+            document.getElementById('fin-filter-type').value = 'ALL';
+            document.getElementById('fin-filter-method').value = 'ALL';
+            document.getElementById('fin-date-from').value = '';
+            document.getElementById('fin-date-to').value = '';
+            renderFinance();
+        }
+
+        function openTransactionModal() {
+            document.getElementById('tx-amount').value = '';
+            document.getElementById('tx-note').value = '';
+            document.getElementById('tx-date').value = getTodayStr();
+            openModal('transaction-modal');
+        }
+
+        function saveTransaction(e) {
+            e.preventDefault();
+            const type = document.querySelector('input[name="tx-type"]:checked').value;
+            const amount = Number(document.getElementById('tx-amount').value) || 0;
+            if (amount <= 0) return;
+
+            const tx = {
+                id: (type === 'IN' ? 'PT-' : 'PC-') + Date.now().toString().slice(-6),
+                date: document.getElementById('tx-date').value || getTodayStr(),
+                type,
+                category: document.getElementById('tx-category').value,
+                amount,
+                method: document.getElementById('tx-method').value,
+                note: document.getElementById('tx-note').value.trim()
+            };
+
+            appData.transactions.unshift(tx);
+            saveToStorage();
+            closeModal('transaction-modal');
+            renderAll();
+            showToast(`Đã lưu ${type === 'IN' ? 'Phiếu Thu' : 'Phiếu Chi'} thành công`);
+        }
+
+        function deleteTransaction(id) {
+            customConfirm('Xóa giao dịch', 'Bạn có chắc muốn xóa giao dịch này khỏi sổ quỹ?', () => {
+                appData.transactions = appData.transactions.filter(t => t.id !== id);
+                saveToStorage();
+                renderAll();
+                showToast('Đã xóa giao dịch');
+            });
+        }
+
+        // ==================== 7. SETTINGS & BACKUP ====================
+        function applySettingsToUI() {
+            const s = appData.settings;
+            document.getElementById('sidebar-shop-name').textContent = s.shopName.slice(0, 22);
+            document.getElementById('set-shop-name').value = s.shopName || '';
+            document.getElementById('set-shop-phone').value = s.shopPhone || '';
+            document.getElementById('set-shop-address').value = s.shopAddress || '';
+            document.getElementById('set-shop-bank').value = s.shopBank || '';
+            document.getElementById('set-shop-footer').value = s.shopFooter || '';
+        }
+
+        function saveSettings(e) {
+            e.preventDefault();
+            appData.settings = {
+                shopName: document.getElementById('set-shop-name').value.trim(),
+                shopPhone: document.getElementById('set-shop-phone').value.trim(),
+                shopAddress: document.getElementById('set-shop-address').value.trim(),
+                shopBank: document.getElementById('set-shop-bank').value.trim(),
+                shopFooter: document.getElementById('set-shop-footer').value.trim()
+            };
+            saveToStorage();
+            applySettingsToUI();
+            showToast('Đã lưu thông tin cửa hàng');
+        }
+
+        function exportJSON() {
+            const dataStr = JSON.stringify(appData, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `EVCare_Backup_${getTodayStr()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Đã tải xuống file sao lưu JSON');
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed.parts || !parsed.repairs || !parsed.transactions) {
+                        throw new Error('Cấu trúc file không hợp lệ');
+                    }
+                    appData = parsed;
+                    saveToStorage();
+                    applySettingsToUI();
+                    renderAll();
+                    showToast('Khôi phục dữ liệu thành công!');
+                } catch (err) {
+                    showToast('File sao lưu không hợp lệ hoặc bị lỗi!', 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function exportCSV(type) {
+            let csvContent = '\uFEFF'; // BOM UTF-8 để mở tiếng Việt chuẩn trên Excel
+            if (type === 'inventory') {
+                csvContent += 'Ma Hang,Ten Phu Tung,Don Vi Tinh,Gia Nhap,Gia Ban Le,Ton Kho,Dinh Muc Toi Thieu\n';
+                appData.parts.forEach(p => {
+                    csvContent += `"${p.sku}","${p.name.replace(/"/g, '""')}","${p.unit}",${p.cost},${p.price},${p.stock},${p.minStock}\n`;
+                });
+            } else {
+                csvContent += 'Ma Phieu,Ngay,Loai,Hang Muc,Noi Dung,Hinh Thuc,So Tien\n';
+                appData.transactions.forEach(t => {
+                    csvContent += `"${t.id}","${t.date}","${t.type === 'IN' ? 'Thu' : 'Chi'}","${t.category}","${t.note.replace(/"/g, '""')}","${t.method}",${t.amount}\n`;
+                });
+            }
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `EVCare_${type === 'inventory' ? 'TonKho' : 'SoThuChi'}_${getTodayStr()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Đã xuất file Excel (CSV)');
+        }
+
+        function loadSampleData() {
+            customConfirm('Nạp dữ liệu mẫu', 'Dữ liệu hiện tại sẽ được thay thế bằng dữ liệu mẫu ngành sửa xe điện. Tiếp tục?', () => {
+                seedDefaultData();
+                renderAll();
+                showToast('Đã nạp dữ liệu mẫu thành công');
+            });
+        }
+
+        function clearAllData() {
+            customConfirm('Xóa toàn bộ dữ liệu', 'CẢNH BÁO: Toàn bộ phiếu sửa chữa, danh mục kho và sổ thu chi sẽ bị xóa vĩnh viễn. Bạn chắc chắn chứ?', () => {
+                appData.parts = [];
+                appData.repairs = [];
+                appData.stockLogs = [];
+                appData.transactions = [];
+                saveToStorage();
+                renderAll();
+                showToast('Đã xóa sạch dữ liệu để bắt đầu mới');
+            });
+        }
+    </script>
+</body>
+</html>
